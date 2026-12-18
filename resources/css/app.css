@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Arsitektur Design Token 3-Lapis JalurBelajar (Primitive -> Semantic -> Component)
+   ========================================================================== */
+:root {
+    /* 1. Primitive Tokens */
+    --palette-coral-50: 253 245 244;
+    --palette-coral-100: 250 232 230;
+    --palette-coral-200: 244 206 202;
+    --palette-coral-400: 214 122 118;
+    --palette-coral-600: 184 74 69;
+    --palette-coral-700: 158 60 55;
+
+    --palette-neutral-50: 247 248 250;
+    --palette-neutral-100: 241 244 248;
+    --palette-neutral-200: 226 232 240;
+    --palette-neutral-600: 71 85 105;
+    --palette-neutral-900: 15 23 42;
+
+    /* 2. Semantic Tokens */
+    --surface-canvas: rgb(var(--palette-neutral-50));
+    --surface-card: #ffffff;
+    --surface-subtle: rgb(var(--palette-neutral-100));
+    --ink-primary: rgb(var(--palette-neutral-900));
+    --ink-secondary: rgb(var(--palette-neutral-600));
+    --border-default: rgb(var(--palette-neutral-200));
+    --accent-primary: rgb(var(--palette-coral-600));
+    --accent-primary-hover: rgb(var(--palette-coral-700));
+    --accent-soft: rgb(var(--palette-coral-50));
+    --accent-bar: rgb(var(--palette-coral-400));
+
+    /* 3. Component Tokens */
+    --sidebar-width: 15.5rem;
+    --control-min-height: 2.75rem; /* 44px minimum touch target */
+    --radius-panel: 1rem;
+    --radius-card: 0.875rem;
+    --radius-control: 0.75rem;
+}
+
+@layer base {
+    html {
+        color: var(--ink-primary);
+        background-color: var(--surface-canvas);
+    }
+
+    /* Indikator fokus jelas untuk aksesibilitas keyboard (WCAG 2.2) */
+    :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+        outline: 2px solid var(--accent-primary);
+        outline-offset: 2px;
+    }
+}
+
+@layer utilities {
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Hormati preferensi pengurangan gerak perangkat pengguna */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

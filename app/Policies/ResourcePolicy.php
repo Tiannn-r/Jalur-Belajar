@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\Resource;
+use App\Models\User;
+
+class ResourcePolicy
+{
+    public function update(User $user, Resource $resource): bool
+    {
+        return $resource->topic?->stage?->goal?->user_id === $user->id;
+    }
+
+    public function delete(User $user, Resource $resource): bool
+    {
+        return $resource->topic?->stage?->goal?->user_id === $user->id;
+    }
+}
