@@ -7,12 +7,6 @@
             isRecurring: true
         }"
          class="space-y-6">
-        @if (! empty($mockError))
-            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900" role="alert">
-                {{ $mockError }}
-            </div>
-        @endif
-
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Target</h1>
             <button type="button"
@@ -61,10 +55,13 @@
                                 <p class="text-xs font-medium text-slate-600">{{ $target['goal_title'] }}</p>
                             </div>
 
-                            <button type="button"
-                                    @click="$dispatch('mock-toast', { message: 'Target dihapus (pratinjau UI).' })"
-                                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                                    aria-label="Hapus target">&times;</button>
+                            <form method="POST" action="{{ route('targets.destroy', $target['id']) }}" onsubmit="return confirm('Hapus target ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                                        aria-label="Hapus target">&times;</button>
+                            </form>
                         </div>
 
                         <div>
@@ -89,16 +86,16 @@
              aria-labelledby="new-target-title">
             <div @click.away="createOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h3 id="new-target-title" class="text-lg font-bold text-slate-900">Tambah Target</h3>
-                <form @submit.prevent="createOpen = false; $dispatch('mock-toast', { message: 'Target ditambahkan (pratinjau UI).' })"
-                      class="mt-4 space-y-4">
+                <form method="POST" action="{{ route('targets.store') }}" class="mt-4 space-y-4">
+                    @csrf
                     <div>
                         <label for="target-title" class="block text-sm font-semibold text-slate-800">Judul (opsional)</label>
-                        <input id="target-title" type="text" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                        <input id="target-title" name="title" type="text" value="{{ old('title') }}" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="target-period" class="block text-sm font-semibold text-slate-800">Periode</label>
-                            <select id="target-period" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                            <select id="target-period" name="period_type" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
                                 <option value="daily">Harian</option>
                                 <option value="weekly" selected>Mingguan</option>
                                 <option value="monthly">Bulanan</option>
@@ -107,7 +104,7 @@
                         </div>
                         <div>
                             <label for="target-metric" class="block text-sm font-semibold text-slate-800">Metrik</label>
-                            <select id="target-metric" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                            <select id="target-metric" name="metric_type" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
                                 <option value="minutes">Menit belajar</option>
                                 <option value="tasks">Sub-tugas selesai</option>
                             </select>
@@ -116,11 +113,11 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="target-val" class="block text-sm font-semibold text-slate-800">Nilai target</label>
-                            <input id="target-val" type="number" min="1" required value="60" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                            <input id="target-val" name="target_value" type="number" min="1" required value="{{ old('target_value', 60) }}" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
                         </div>
                         <div>
                             <label for="target-goal" class="block text-sm font-semibold text-slate-800">Cakupan</label>
-                            <select id="target-goal" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                            <select id="target-goal" name="goal_id" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
                                 <option value="">Semua tujuan</option>
                                 @foreach ($goals as $goal)
                                     <option value="{{ $goal['id'] }}">{{ $goal['title'] }}</option>
@@ -129,17 +126,18 @@
                         </div>
                     </div>
                     <label class="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
-                        <input type="checkbox" x-model="isRecurring" class="h-4 w-4 rounded border-slate-300 text-brand-600" />
+                        <input type="hidden" name="is_recurring" value="0" />
+                        <input type="checkbox" name="is_recurring" value="1" x-model="isRecurring" class="h-4 w-4 rounded border-slate-300 text-brand-600" />
                         <span>Berulang tiap periode</span>
                     </label>
                     <div x-show="!isRecurring" class="grid grid-cols-2 gap-3" style="display: none;">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700">Mulai</label>
-                            <input type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                            <label for="period-start" class="block text-xs font-semibold text-slate-700">Mulai</label>
+                            <input id="period-start" name="period_start" type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700">Sampai</label>
-                            <input type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                            <label for="period-end" class="block text-xs font-semibold text-slate-700">Sampai</label>
+                            <input id="period-end" name="period_end" type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
                         </div>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
