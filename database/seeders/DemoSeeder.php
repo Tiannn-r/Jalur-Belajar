@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Models\Flashcard;
 use App\Models\Goal;
 use App\Models\Note;
 use App\Models\NotificationSetting;
 use App\Models\Resource;
 use App\Models\Stage;
 use App\Models\StudySession;
+use App\Models\Target;
 use App\Models\Task;
 use App\Models\Topic;
 use App\Models\User;
@@ -355,5 +357,94 @@ class DemoSeeder extends Seeder
 
         // Pastikan aktivitas 90 hari, hari istirahat, dan lencana ikut terisi
         (new Activity90DaysSeeder())->run($user, $goal);
+
+        // Contoh Target Paket B (harian, mingguan per tujuan, bulanan satu periode, tahunan)
+        $today = now($user->effectiveTimezone());
+
+        Target::firstOrCreate(
+            ['user_id' => $user->id, 'title' => 'Belajar rutin tiap hari'],
+            [
+                'goal_id' => null,
+                'period_type' => Target::PERIOD_DAILY,
+                'metric_type' => Target::METRIC_MINUTES,
+                'target_value' => 45,
+                'is_recurring' => true,
+                'is_active' => true,
+            ]
+        );
+
+        Target::firstOrCreate(
+            ['user_id' => $user->id, 'title' => 'Selesaikan 5 sub-tugas Laravel'],
+            [
+                'goal_id' => $goal->id,
+                'period_type' => Target::PERIOD_WEEKLY,
+                'metric_type' => Target::METRIC_TASKS,
+                'target_value' => 5,
+                'is_recurring' => true,
+                'is_active' => true,
+            ]
+        );
+
+        Target::firstOrCreate(
+            ['user_id' => $user->id, 'title' => 'Sprint Bulan Ini'],
+            [
+                'goal_id' => null,
+                'period_type' => Target::PERIOD_MONTHLY,
+                'metric_type' => Target::METRIC_MINUTES,
+                'target_value' => 900,
+                'is_recurring' => false,
+                'period_start' => $today->copy()->startOfMonth()->toDateString(),
+                'period_end' => $today->copy()->endOfMonth()->toDateString(),
+                'is_active' => true,
+            ]
+        );
+
+        Target::firstOrCreate(
+            ['user_id' => $user->id, 'title' => 'Target Tahunan'],
+            [
+                'goal_id' => null,
+                'period_type' => Target::PERIOD_YEARLY,
+                'metric_type' => Target::METRIC_TASKS,
+                'target_value' => 120,
+                'is_recurring' => true,
+                'is_active' => true,
+            ]
+        );
+
+        // Contoh Kartu Ulasan (Flashcards) jatuh tempo hari ini
+        Flashcard::firstOrCreate(
+            ['user_id' => $user->id, 'question' => 'Apa fungsi eager loading (with / withCount) di Laravel?'],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicMigration->id,
+                'answer' => 'Mengambil relasi dalam jumlah query minimum agar terhindar dari masalah N+1 query.',
+                'interval_days' => 1,
+                'next_review_at' => $today->toDateString(),
+            ]
+        );
+
+        Flashcard::firstOrCreate(
+            ['user_id' => $user->id, 'question' => 'Bagaimana aturan dasar autoloading PSR-4 di Composer?'],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicPhp->id,
+                'task_id' => $taskPhpPaused->id,
+                'answer' => 'Prefix namespace dipetakan langsung ke direktori dasar sehingga nama class sesuai dengan path file.',
+                'interval_days' => 3,
+                'next_review_at' => $today->toDateString(),
+            ]
+        );
+
+        Flashcard::firstOrCreate(
+            ['user_id' => $user->id, 'question' => 'Mengapa constructor property promotion berguna di PHP 8?'],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicPhp->id,
+                'task_id' => $taskPhpDone->id,
+                'answer' => 'Mempersingkat deklarasi dan inisialisasi properti class langsung di parameter __construct().',
+                'interval_days' => 7,
+                'next_review_at' => $today->toDateString(),
+            ]
+        );
     }
 }

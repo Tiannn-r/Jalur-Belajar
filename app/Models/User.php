@@ -79,4 +79,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(UserBadge::class);
     }
+
+    public function targets(): HasMany
+    {
+        return $this->hasMany(Target::class);
+    }
+
+    public function flashcards(): HasMany
+    {
+        return $this->hasMany(Flashcard::class);
+    }
 }

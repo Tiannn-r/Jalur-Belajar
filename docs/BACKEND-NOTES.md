@@ -80,5 +80,34 @@ Seluruh Policy didaftarkan secara eksplisit di `app/Providers/AppServiceProvider
 
 ---
 
-## Bagian 2 — Paket B *(Menunggu Persetujuan Setelah Paket A)*
-- Akan ditambahkan setelah Paket A disetujui: `TargetService`, `SummaryService` (+ email ringkasan mingguan), `JournalQuery`, `FlashcardService`, serta controller dan route Paket B di `routes/app.php`.
+## Bagian 2 — Paket B (Selesai & Terverifikasi Cepat)
+
+### 2.1 Migrasi, Model, Factory, & Seeder Paket B
+- `2026_12_20_000011_create_targets_table`: menyimpan target harian/mingguan/bulanan/tahunan (`period_type`), metrik `minutes`/`tasks`, global atau per `goal_id`, berulang (`is_recurring`) atau satu periode (`period_start`, `period_end`).
+- `2026_12_20_000012_create_flashcards_table`: menyimpan kartu ulasan (`question`, `answer`, `interval_days`, `next_review_at`, `last_reviewed_at`, `reviews_count`, serta relasi opsional ke `goal_id`, `topic_id`, `task_id`, `note_id`).
+- Model & Factory baru: `Target` (`TargetFactory`), `Flashcard` (`FlashcardFactory`), relasi `targets()` dan `flashcards()` pada `User`.
+- `DemoSeeder` dilengkapi 4 contoh target aktif (harian, mingguan per tujuan, bulanan satu periode, tahunan) dan 3 kartu ulasan jatuh tempo hari ini.
+
+### 2.2 Otorisasi & Validasi Paket B
+- Policy: `TargetPolicy` dan `FlashcardPolicy` (didaftarkan di `AppServiceProvider`), membatasi seluruh aksi per `user_id`.
+- FormRequest berbahasa Indonesia: `StoreTargetRequest`, `UpdateTargetRequest`, `StoreFlashcardRequest`, `UpdateFlashcardRequest`, `RateFlashcardRequest`.
+
+### 2.3 Layanan Domain & Scheduler Paket B
+| Service / Command | Tanggung Jawab Utama |
+| --- | --- |
+| `TargetService` | Pembuatan target (otomatis mengisi `period_start`/`period_end` untuk target satu periode), perhitungan progres periode berjalan dalam zona waktu pengguna dari 1 query `daily_activities` (bebas N+1, memakai `CASE` SQL lintas MySQL/SQLite). |
+| `SummaryService` | Ringkasan 4 tab (`today`, `week`, `month`, `year`): total menit, sub-tugas selesai, hari menyala, jumlah sesi, tujuan terbanyak (`top_goal`), hari terbaik (`best_day`), perbandingan periode sebelumnya (`minutes_diff_percent`, `tasks_diff`), dan progres target periode terkait. |
+| `SendWeeklySummaryCommand` (`summaries:send-weekly`) + `WeeklySummaryMail` | Dijadwalkan tiap jam (`->hourly()->withoutOverlapping()`), mengirim ringkasan pekan lalu setiap Senin pukul 07:00 zona waktu user hanya untuk pengguna yang mengaktifkan `weekly_summary_email`, dengan anti-ganda di `notification_logs` (`weekly_summary`). |
+| `JournalQuery` | Mengambil sesi selesai (`StudySession::STATUS_COMPLETED`) dengan eager load `task` & `goal`, pencarian kata kunci (`reflection`, judul sub-tugas, judul tujuan), filter `goal_id`, dan pengelompokan timeline per tanggal lokal pengguna. |
+| `FlashcardService` | Pembuatan kartu dari Mode Fokus / catatan, antrean ulasan hari ini (`dueQueueForUser`), jadwal ulang interval `[1, 3, 7, 14, 30]` hari (`lupa` → `1`, `sulit` → tetap, `baik` → +1 tingkat, `mudah` → +2 tingkat). Tidak menyentuh `daily_activities` dan tidak menyalakan streak. |
+| Pengingat Ulasan Opsional (`ReminderService`) | Jika `review_reminder_enabled = true` dan ada kartu jatuh tempo hari ini, mengirim pengingat pada jam pengingat harian dengan anti-ganda `notification_logs` (`review_reminder`). |
+
+### 2.4 Controller & Route Paket B (`routes/app.php`)
+- Controller baru: `TargetController`, `SummaryController`, `JournalController`, `FlashcardController` (endpoint `store`, `update`, `destroy`, `rate` mendukung baik JSON AJAX maupun form redirect).
+- `DashboardController` kini mengisi slot `targets` dari `TargetService::listForUser($user)`.
+- Seluruh route Paket B terdaftar di `routes/app.php` (siap disambungkan ke `routes/web.php` pada Tahap 4).
+
+### 2.5 Catatan Verifikasi Cepat Paket B
+- 2/2 migrasi baru (`targets`, `flashcards`) sukses; `DemoSeeder` sukses.
+- `php artisan schedule:list` menampilkan `sessions:autopause`, `reminders:send`, dan `summaries:send-weekly`.
+- Verifikasi CLI Paket B: seluruh 11 route Paket B terdaftar, target (global, per tujuan, satu periode), summary 4 tab + perbandingan periode, jurnal (grouping, pencarian, filter), flashcard interval `1 → 3 → 14 → 14 → 1` tanpa menyalakan streak, dan Policy otorisasi — **semua LULUS**.

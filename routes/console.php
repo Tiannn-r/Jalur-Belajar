@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 // Jadwal wajib Paket A — dijalankan setiap menit oleh cron (`php artisan schedule:run`)
 Schedule::command('sessions:autopause')->everyMinute()->withoutOverlapping();
 Schedule::command('reminders:send')->everyMinute()->withoutOverlapping();
+
+// Jadwal Paket B — evaluasi email ringkasan mingguan tiap jam sesuai zona waktu pengguna
+Schedule::command('summaries:send-weekly')->hourly()->withoutOverlapping();

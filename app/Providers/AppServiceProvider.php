@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Flashcard;
 use App\Models\Goal;
 use App\Models\ImportBatch;
 use App\Models\Note;
@@ -10,8 +11,10 @@ use App\Models\Resource;
 use App\Models\RestDay;
 use App\Models\Stage;
 use App\Models\StudySession;
+use App\Models\Target;
 use App\Models\Task;
 use App\Models\Topic;
+use App\Policies\FlashcardPolicy;
 use App\Policies\GoalPolicy;
 use App\Policies\ImportBatchPolicy;
 use App\Policies\NotePolicy;
@@ -20,6 +23,7 @@ use App\Policies\ResourcePolicy;
 use App\Policies\RestDayPolicy;
 use App\Policies\StagePolicy;
 use App\Policies\StudySessionPolicy;
+use App\Policies\TargetPolicy;
 use App\Policies\TaskPolicy;
 use App\Policies\TopicPolicy;
 use App\Services\WebPushSender;
@@ -57,6 +61,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StudySession::class, StudySessionPolicy::class);
         Gate::policy(RestDay::class, RestDayPolicy::class);
         Gate::policy(PushSubscription::class, PushSubscriptionPolicy::class);
+        Gate::policy(Target::class, TargetPolicy::class);
+        Gate::policy(Flashcard::class, FlashcardPolicy::class);
 
         // Pembatasan percobaan import per pengguna (maks 10 kali per menit)
         RateLimiter::for('import', function (Request $request) {

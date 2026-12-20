@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Services\ProgressCalculator;
 use App\Services\StreakQueryService;
 use App\Services\StudySessionService;
+use App\Services\TargetService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -16,6 +17,7 @@ class DashboardController extends Controller
         private readonly StreakQueryService $streakQueryService,
         private readonly ProgressCalculator $progressCalculator,
         private readonly StudySessionService $sessionService,
+        private readonly TargetService $targetService,
     ) {}
 
     public function index(Request $request): View
@@ -74,7 +76,7 @@ class DashboardController extends Controller
             'active_session' => $activeSession,
             'paused_tasks' => $pausedTasks,
             'active_goals' => $activeGoals,
-            'targets' => [],
+            'targets' => $this->targetService->listForUser($user),
         ]);
     }
 }

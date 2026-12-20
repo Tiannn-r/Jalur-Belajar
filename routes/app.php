@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\FocusSessionController;
 use App\Http\Controllers\GoalController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\JournalController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\ProfileController;
@@ -12,6 +14,8 @@ use App\Http\Controllers\ResourceController;
 use App\Http\Controllers\RestDayController;
 use App\Http\Controllers\StageController;
 use App\Http\Controllers\StreakController;
+use App\Http\Controllers\SummaryController;
+use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskHistoryController;
 use App\Http\Controllers\TopicController;
@@ -110,6 +114,23 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // =========================================================================
+    // Paket B: Target, Ringkasan, Jurnal Otomatis, dan Ulasan (Flashcards)
+    // =========================================================================
+    Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');
+    Route::post('/targets', [TargetController::class, 'store'])->name('targets.store');
+    Route::patch('/targets/{target}', [TargetController::class, 'update'])->whereNumber('target')->name('targets.update');
+    Route::delete('/targets/{target}', [TargetController::class, 'destroy'])->whereNumber('target')->name('targets.destroy');
+
+    Route::get('/summary', [SummaryController::class, 'index'])->name('summary.index');
+    Route::get('/journal', [JournalController::class, 'index'])->name('journal.index');
+
+    Route::get('/reviews', [FlashcardController::class, 'index'])->name('reviews.index');
+    Route::post('/flashcards', [FlashcardController::class, 'store'])->name('flashcards.store');
+    Route::patch('/flashcards/{flashcard}', [FlashcardController::class, 'update'])->whereNumber('flashcard')->name('flashcards.update');
+    Route::delete('/flashcards/{flashcard}', [FlashcardController::class, 'destroy'])->whereNumber('flashcard')->name('flashcards.destroy');
+    Route::post('/reviews/{flashcard}/rate', [FlashcardController::class, 'rate'])->whereNumber('flashcard')->name('reviews.rate');
 });
 
 require __DIR__.'/auth.php';
