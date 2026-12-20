@@ -742,3 +742,10 @@ Sebelum masuk ke **Tahap 2 (Frontend Develop — Paket A)**, berikut asumsi yang
 2. **Aksi `Buang progres` pada Sub-tugas `dijeda`:** Diasumsikan `Buang progres` membuang **sesi dijeda terakhir** beserta catatan/sumber yang dibuat di sesi tersebut (dan mengembalikan status ke `belum` jika tidak ada sesi tersimpan lainnya), atau apakah Anda ingin `Buang progres` menghapus **seluruh** sesi dijeda pada sub-tugas itu?
 3. **Target Hosting Deploy (cPanel vs InfinityFree):** Di prompt Tahap 5 disebut cPanel (PHP 8.4 + cron tiap menit), sementara sebelumnya Anda sempat menggunakan InfinityFree (yang tidak mendukung cron tiap menit bawaan). Pada Tahap 5 nanti `DEPLOY.md` akan fokus ke **cPanel (PHP 8.4 + cron tiap menit)** sesuai spesifikasi Tahap 5, dengan catatan singkat alternatif bila memakai shared hosting tanpa cron. Apakah sesuai?
 4. **Tema Visual:** Tetap mempertahankan sistem desain bersih dari `wireframe-roadmap.jpg` + aturan `Concise UI` (sidebar kiri, kartu putih membulat, aksen coral WCAG AA `#B84A45`, hijau emerald untuk progres/selesai, Plus Jakarta Sans) sambil menambahkan gaya ilustrasi SVG hangat untuk Pet dan api Streak. Apakah setuju?
+
+---
+
+## 8. Catatan Penyelarasan Kontrak Data (Tahap 4)
+- `streak.index`: menambahkan field `rest_day.today_date` (format `Y-m-d`) untuk atribut `min` input tanggal dan `calendar_weeks[*][*].label` (tanggal terformat Indonesia) untuk tooltip kalender.
+- `focus.show`: menambahkan `will_light_streak_today`, `streak_current`, dan `streak_longest` agar tampilan awal selaras dengan payload respons `POST /sessions/{session}/finish`.
+- `tasks.history`: menambahkan `task.is_locked` dan `task.goal_id` untuk badge status terkunci dan tautan navigasi.

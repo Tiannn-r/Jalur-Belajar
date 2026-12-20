@@ -2,12 +2,6 @@
     <x-slot name="title">Roadmap</x-slot>
 
     <div class="space-y-4">
-        @if (! empty($mockError))
-            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900" role="alert">
-                {{ $mockError }}
-            </div>
-        @endif
-
         <div class="rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
                 <h1 class="text-xl font-bold tracking-tight text-brand-700">Roadmap</h1>

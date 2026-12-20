@@ -76,12 +76,16 @@ class StreakQueryService
         $calendarWeeks = $this->buildCalendar12Weeks($user);
         $badges = $this->badgeAwarder->listForUser($user);
 
+        $tz = $user->effectiveTimezone();
+        $todayStr = Carbon::now($tz)->toDateString();
+
         return [
             'streak' => $streak,
             'rest_day' => [
                 'weekly_limit' => $restSummary['weekly_limit'],
                 'used_this_week' => $restSummary['used_this_week'],
                 'remaining_this_week' => $restSummary['remaining_this_week'],
+                'today_date' => $todayStr,
                 'upcoming' => $restSummary['upcoming'],
             ],
             'calendar_weeks' => $calendarWeeks,
@@ -145,6 +149,7 @@ class StreakQueryService
 
                 $week[] = [
                     'date' => $dateStr,
+                    'label' => $cursor->copy()->locale('id')->translatedFormat('d M Y'),
                     'state' => $state,
                     'minutes' => $minutes,
                     'tasks_completed' => $tasksCompleted,

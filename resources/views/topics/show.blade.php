@@ -5,10 +5,10 @@
     <div x-data="{
             addTaskOpen: false,
             discardOpen: false,
-            discardTaskTitle: '',
-            newTaskTitle: ''
+            discardTaskId: null,
+            discardTaskTitle: ''
         }"
-         @open-discard-progress.window="discardTaskTitle = $event.detail.title; discardOpen = true"
+         @open-discard-progress.window="discardTaskId = $event.detail.id; discardTaskTitle = $event.detail.title; discardOpen = true"
          class="space-y-6">
         <!-- Breadcrumb -->
         <nav class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-600" aria-label="Breadcrumb">
@@ -19,15 +19,15 @@
             <span class="text-slate-800">{{ $topic['stage']['title'] }}</span>
         </nav>
 
-        @if (! empty($mockError))
+        @if (! empty($active_session_task_id))
             <div class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between" role="alert">
-                <p class="text-sm font-medium text-amber-900">{{ $mockError }}</p>
-                @if (! empty($active_session_task_id))
-                    <a href="{{ route('focus.show', $active_session_task_id) }}"
-                       class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-amber-800 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-900">
-                        Buka Sesi Aktif
-                    </a>
-                @endif
+                <p class="text-sm font-medium text-amber-900">
+                    Ada sesi Mode Fokus yang sedang berjalan. Simpan atau selesaikan dulu sebelum memulai sub-tugas lain.
+                </p>
+                <a href="{{ route('focus.show', $active_session_task_id) }}"
+                   class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-amber-800 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-900">
+                    Buka Sesi Aktif
+                </a>
             </div>
         @endif
 
@@ -49,11 +49,24 @@
                     </p>
                 </div>
 
-                <button type="button"
-                        @click="addTaskOpen = true"
-                        class="w-full sm:w-auto inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-colors">
-                    Tambah Sub-tugas
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            @click="addTaskOpen = true"
+                            class="w-full sm:w-auto inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-colors">
+                        Tambah Sub-tugas
+                    </button>
+
+                    @if (empty($topic['has_locked_items']))
+                        <form method="POST" action="{{ route('topics.destroy', $topic['id']) }}" onsubmit="return confirm('Hapus topik ini?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 transition-colors">
+                                Hapus Topik
+                            </button>
+                        </form>
+                    @endif
+                </div>
             </div>
         </section>
 
@@ -81,14 +94,14 @@
              aria-modal="true">
             <div @click.away="addTaskOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-900">Tambah Sub-tugas</h3>
-                <form @submit.prevent="addTaskOpen = false; newTaskTitle = ''; $dispatch('mock-toast', { message: 'Sub-tugas ditambahkan (pratinjau UI).' })"
-                      class="mt-4 space-y-4">
+                <form method="POST" action="{{ route('tasks.store', $topic['id']) }}" class="mt-4 space-y-4">
+                    @csrf
                     <div>
                         <label for="new-subtask-title" class="block text-sm font-semibold text-slate-800">Judul sub-tugas</label>
                         <input id="new-subtask-title"
+                               name="title"
                                type="text"
                                required
-                               x-model="newTaskTitle"
                                class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
@@ -111,10 +124,11 @@
                 <p class="mt-2 text-sm text-slate-600">
                     Progres sesi dijeda terakhir pada <strong x-text="discardTaskTitle" class="text-slate-900"></strong> akan dibuang.
                 </p>
-                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <form method="POST" :action="'/tasks/' + discardTaskId + '/discard-progress'" class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    @csrf
                     <button type="button" @click="discardOpen = false" class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
-                    <button type="button" @click="discardOpen = false; $dispatch('mock-toast', { message: 'Progres sesi dijeda dibuang (pratinjau UI).' })" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">Buang</button>
-                </div>
+                    <button type="submit" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">Buang</button>
+                </form>
             </div>
         </div>
     </div>

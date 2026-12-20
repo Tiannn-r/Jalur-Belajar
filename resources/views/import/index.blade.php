@@ -2,10 +2,9 @@
     <x-slot name="title">Import Roadmap</x-slot>
 
     <div x-data="{
-            sourceType: 'file',
+            sourceType: @js(old('source_type', 'file')),
             fileName: '',
             fileSize: '',
-            textInput: '# Belajar Web Development Modern\n## Tahap 1: Dasar\n- HTML Semantik (5 jam)\n- CSS Flexbox & Grid (8 jam) [Panduan CSS](https://developer.mozilla.org/en-US/docs/Web/CSS)\n  - Latihan layout flexbox\n  - Latihan grid mobile-first\n## Tahap 2: Backend\n- PHP Dasar (10 jam)',
             handleFile(event) {
                 const file = event.target.files[0];
                 if (!file) return;
@@ -47,13 +46,19 @@
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
-                <span>Template:</span>
-                <button type="button" @click="$dispatch('mock-toast', { message: 'Unduh template CSV (aktif di Tahap 4).' })" class="min-h-[36px] font-semibold text-brand-700 hover:underline">CSV</button>
-                <button type="button" @click="$dispatch('mock-toast', { message: 'Unduh template JSON (aktif di Tahap 4).' })" class="min-h-[36px] font-semibold text-brand-700 hover:underline">JSON</button>
-                <button type="button" @click="$dispatch('mock-toast', { message: 'Unduh contoh Markdown (aktif di Tahap 4).' })" class="min-h-[36px] font-semibold text-brand-700 hover:underline">Markdown</button>
+                <span>Unduh Template:</span>
+                <a href="{{ route('import.template', 'csv') }}" class="inline-flex min-h-[36px] items-center font-semibold text-brand-700 hover:underline">CSV</a>
+                <a href="{{ route('import.template', 'json') }}" class="inline-flex min-h-[36px] items-center font-semibold text-brand-700 hover:underline">JSON</a>
+                <a href="{{ route('import.template', 'markdown') }}" class="inline-flex min-h-[36px] items-center font-semibold text-brand-700 hover:underline">Markdown</a>
             </div>
 
-            <form method="GET" action="{{ route('import.preview') }}" class="mt-6 space-y-5 border-t border-slate-100 pt-6">
+            <form method="POST"
+                  action="{{ route('import.preview.store') }}"
+                  enctype="multipart/form-data"
+                  class="mt-6 space-y-5 border-t border-slate-100 pt-6">
+                @csrf
+                <input type="hidden" name="source_type" :value="sourceType" />
+
                 <div x-show="sourceType === 'file'">
                     <label for="roadmap-file"
                            class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center hover:border-brand-400 transition-colors">
@@ -62,8 +67,9 @@
                         </svg>
                         <p class="mt-3 text-sm font-semibold text-slate-800">Pilih atau tarik file</p>
                         <p class="mt-1 text-xs text-slate-600">UTF-8, maks 2 MB</p>
-                        <input id="roadmap-file" type="file" accept=".csv,.json,.md,.txt" @change="handleFile($event)" class="sr-only" />
+                        <input id="roadmap-file" name="file" type="file" accept=".csv,.json,.md,.txt" @change="handleFile($event)" class="sr-only" />
                     </label>
+                    <x-input-error :messages="$errors->get('file')" class="mt-2" />
 
                     <div x-show="fileName" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900" style="display: none;">
                         <strong x-text="fileName"></strong> (<span x-text="fileSize"></span>)
@@ -72,8 +78,12 @@
 
                 <div x-show="sourceType === 'text'" style="display: none;">
                     <label for="roadmap-text" class="block text-sm font-semibold text-slate-800">Teks Roadmap</label>
-                    <textarea id="roadmap-text" rows="9" x-model="textInput"
-                              class="mt-2 block w-full rounded-xl border-slate-300 font-mono text-xs leading-relaxed focus:border-brand-600 focus:ring-brand-600"></textarea>
+                    <textarea id="roadmap-text"
+                              name="text"
+                              rows="9"
+                              placeholder="# Judul Tujuan&#10;## Tahap 1: Dasar&#10;- Topik pertama (5 jam)&#10;  - Sub-tugas 1"
+                              class="mt-2 block w-full rounded-xl border-slate-300 font-mono text-xs leading-relaxed focus:border-brand-600 focus:ring-brand-600">{{ old('text') }}</textarea>
+                    <x-input-error :messages="$errors->get('text')" class="mt-2" />
                 </div>
 
                 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

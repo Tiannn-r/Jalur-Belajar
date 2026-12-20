@@ -10,9 +10,12 @@
     <section x-data="{ saving: false }" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-8">
         <h1 class="text-xl font-bold tracking-tight text-slate-900">Ubah Tujuan</h1>
 
-        <form @submit.prevent="saving = true; setTimeout(() => { saving = false; $dispatch('mock-toast', { message: 'Perubahan disimpan (pratinjau UI Tahap 2).' }); }, 500)"
+        <form method="POST"
+              action="{{ route('goals.update', $goal->id) }}"
+              @submit="saving = true"
               class="mt-6 space-y-6">
             @csrf
+            @method('PATCH')
 
             @include('goals._form', ['goal' => $goal])
 

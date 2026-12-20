@@ -114,7 +114,9 @@ class FocusSessionController extends Controller
             ],
             'resources' => $resources,
             'notes' => $notes,
-            'already_lit_today' => (bool) $streak['is_lit_today'],
+            'will_light_streak_today' => ! $streak['is_lit_today'],
+            'streak_current' => (int) $streak['current'],
+            'streak_longest' => (int) $streak['longest'],
         ]);
     }
 

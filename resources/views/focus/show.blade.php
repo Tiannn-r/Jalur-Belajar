@@ -1,18 +1,28 @@
 <x-app-layout>
     <x-slot name="title">Mode Fokus — {{ $task['title'] }}</x-slot>
 
-    {{-- Mode Fokus interaktif (Tahap 2: Alpine.js + heartbeat tiruan 30 detik + modal keluar 3 pilihan + beforeunload) --}}
+    {{-- Mode Fokus tersambung penuh ke StudySessionService via AJAX (CSRF + server clock sync) --}}
     <div x-data="{
+            sessionId: {{ (int) $session['id'] }},
             activeSeconds: {{ (int) $session['computed_active_seconds'] }},
             pausedSeconds: {{ (int) $session['paused_seconds'] }},
             priorSeconds: {{ (int) $session['prior_active_seconds'] }},
-            isOnBreak: false,
+            isOnBreak: @js($session['status'] === 'on_break'),
             isFinished: false,
-            willLightStreak: @js($will_light_streak_today),
+            busy: false,
+            errorBanner: '',
+
             showStreakAnim: false,
+            streakCurrent: {{ (int) ($streak_current ?? 0) }},
+            streakLongest: {{ (int) ($streak_longest ?? 0) }},
+            petStage: 'remaja',
+            petLabel: 'Pet ceria dengan api streak menyala',
+            newBadges: [],
+
             reflection: '',
             reflectionSaved: false,
-            lastHeartbeatLabel: 'Baru saja',
+            lastHeartbeatLabel: 'Tersambung',
+            heartbeatFailed: false,
             exitModalOpen: false,
             pendingExitUrl: @js(route('topics.show', $task['topic']['id'])),
 
@@ -24,15 +34,37 @@
 
             notes: @js($notes),
             newNoteBody: '',
+
             cardModalOpen: false,
             cardQuestion: '',
             cardAnswer: '',
+            cardSaving: false,
 
             tickInterval: null,
             heartbeatInterval: null,
 
+            csrf() {
+                return document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            },
+
+            async postJson(url, payload = {}, method = 'POST') {
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrf(),
+                    },
+                    body: method === 'DELETE' ? null : JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.message || 'Permintaan gagal diproses oleh server.');
+                }
+                return data;
+            },
+
             init() {
-                // Timer jalan per detik (terpisah antara waktu fokus dan waktu istirahat)
                 this.tickInterval = setInterval(() => {
                     if (this.isFinished) return;
                     if (this.isOnBreak) {
@@ -42,17 +74,13 @@
                     }
                 }, 1000);
 
-                // Heartbeat tiruan tiap 30 detik
-                this.heartbeatInterval = setInterval(() => {
-                    if (this.isFinished) return;
-                    const now = new Date();
-                    this.lastHeartbeatLabel = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-                }, 30000);
+                // Heartbeat nyata ke server tiap 30 detik (menjaga sesi dari autopause > 2 menit)
+                this.heartbeatInterval = setInterval(() => this.sendHeartbeat(), 30000);
 
                 // Peringatan bawaan browser saat tutup tab / muat ulang
                 window.addEventListener('beforeunload', this.handleBeforeUnload);
 
-                // Cegat klik tautan internal di dalam web untuk menampilkan modal keluar 3 pilihan
+                // Cegat klik tautan internal untuk menampilkan modal keluar 3 pilihan
                 document.addEventListener('click', (e) => {
                     if (this.isFinished) return;
                     const link = e.target.closest('a[href]');
@@ -73,77 +101,210 @@
             },
 
             formatClock(total) {
-                const h = Math.floor(total / 3600).toString().padStart(2, '0');
-                const m = Math.floor((total % 3600) / 60).toString().padStart(2, '0');
-                const s = (total % 60).toString().padStart(2, '0');
+                const safe = Math.max(0, Math.floor(total));
+                const h = Math.floor(safe / 3600).toString().padStart(2, '0');
+                const m = Math.floor((safe % 3600) / 60).toString().padStart(2, '0');
+                const s = (safe % 60).toString().padStart(2, '0');
                 return `${h}:${m}:${s}`;
             },
 
-            toggleBreak() {
-                this.isOnBreak = !this.isOnBreak;
-                this.$dispatch('mock-toast', { message: this.isOnBreak ? 'Timer dijeda untuk istirahat.' : 'Kembali fokus belajar.' });
-            },
-
-            finishSession() {
-                this.isFinished = true;
-                this.isOnBreak = false;
-                clearInterval(this.tickInterval);
-                clearInterval(this.heartbeatInterval);
-                window.removeEventListener('beforeunload', this.handleBeforeUnload);
-
-                if (this.willLightStreak) {
-                    this.showStreakAnim = true;
-                    this.$dispatch('mock-toast', { message: 'Lencana diraih: {{ $streak_after_finish['new_badge']['label'] }}!' });
+            async sendHeartbeat() {
+                if (this.isFinished) return;
+                try {
+                    const data = await this.postJson(`/sessions/${this.sessionId}/heartbeat`);
+                    this.activeSeconds = data.computed_active_seconds ?? this.activeSeconds;
+                    this.pausedSeconds = data.paused_seconds ?? this.pausedSeconds;
+                    this.heartbeatFailed = false;
+                    const now = new Date();
+                    this.lastHeartbeatLabel = 'Tersimpan ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                } catch (e) {
+                    this.heartbeatFailed = true;
+                    this.lastHeartbeatLabel = 'Koneksi terganggu, mencoba ulang...';
                 }
             },
 
-            saveAndExit() {
-                this.isFinished = true;
-                window.removeEventListener('beforeunload', this.handleBeforeUnload);
-                window.location.href = this.pendingExitUrl;
+            async toggleBreak() {
+                if (this.busy || this.isFinished) return;
+                this.busy = true;
+                this.errorBanner = '';
+                try {
+                    const endpoint = this.isOnBreak
+                        ? `/sessions/${this.sessionId}/resume`
+                        : `/sessions/${this.sessionId}/break`;
+                    const data = await this.postJson(endpoint);
+                    this.isOnBreak = data.status === 'on_break';
+                    this.activeSeconds = data.computed_active_seconds ?? this.activeSeconds;
+                    this.pausedSeconds = data.paused_seconds ?? this.pausedSeconds;
+                    this.$dispatch('app-toast', { message: this.isOnBreak ? 'Timer dijeda untuk istirahat.' : 'Kembali fokus belajar.' });
+                } catch (e) {
+                    this.errorBanner = e.message;
+                } finally {
+                    this.busy = false;
+                }
             },
 
-            discardAndExit() {
-                this.isFinished = true;
-                window.removeEventListener('beforeunload', this.handleBeforeUnload);
-                window.location.href = this.pendingExitUrl;
+            async finishSession() {
+                if (this.busy || this.isFinished) return;
+                this.busy = true;
+                this.errorBanner = '';
+                try {
+                    const data = await this.postJson(`/sessions/${this.sessionId}/finish`);
+                    this.activeSeconds = data.active_seconds ?? this.activeSeconds;
+                    this.pausedSeconds = data.paused_seconds ?? this.pausedSeconds;
+                    this.priorSeconds = Math.max(0, (data.total_task_seconds ?? this.activeSeconds) - this.activeSeconds);
+                    this.isFinished = true;
+                    this.isOnBreak = false;
+                    clearInterval(this.tickInterval);
+                    clearInterval(this.heartbeatInterval);
+                    window.removeEventListener('beforeunload', this.handleBeforeUnload);
+
+                    if (data.streak) {
+                        this.streakCurrent = data.streak.current;
+                        this.streakLongest = data.streak.longest;
+                        if (data.streak.pet) {
+                            this.petStage = data.streak.pet.stage;
+                            this.petLabel = data.streak.pet.label || this.petLabel;
+                        }
+                    }
+
+                    if (data.streak_lit_now) {
+                        this.showStreakAnim = true;
+                    }
+
+                    this.newBadges = data.new_badges || [];
+                    if (this.newBadges.length > 0) {
+                        this.$dispatch('app-toast', { message: 'Lencana diraih: ' + this.newBadges.map(b => b.label).join(', ') + '!' });
+                    }
+                } catch (e) {
+                    this.errorBanner = e.message;
+                } finally {
+                    this.busy = false;
+                }
             },
 
-            addResource() {
+            async saveReflection() {
+                if (this.busy) return;
+                this.busy = true;
+                this.errorBanner = '';
+                try {
+                    await this.postJson(`/sessions/${this.sessionId}/reflection`, { reflection: this.reflection }, 'PATCH');
+                    this.reflectionSaved = true;
+                    this.$dispatch('app-toast', { message: 'Refleksi berhasil disimpan.' });
+                } catch (e) {
+                    this.errorBanner = e.message;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            async saveAndExit() {
+                if (this.busy) return;
+                this.busy = true;
+                try {
+                    await this.postJson(`/sessions/${this.sessionId}/save-exit`);
+                    this.isFinished = true;
+                    clearInterval(this.tickInterval);
+                    clearInterval(this.heartbeatInterval);
+                    window.removeEventListener('beforeunload', this.handleBeforeUnload);
+                    window.location.href = this.pendingExitUrl;
+                } catch (e) {
+                    this.errorBanner = e.message;
+                    this.exitModalOpen = false;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            async discardAndExit() {
+                if (this.busy) return;
+                this.busy = true;
+                try {
+                    await this.postJson(`/sessions/${this.sessionId}/discard-exit`);
+                    this.isFinished = true;
+                    clearInterval(this.tickInterval);
+                    clearInterval(this.heartbeatInterval);
+                    window.removeEventListener('beforeunload', this.handleBeforeUnload);
+                    window.location.href = this.pendingExitUrl;
+                } catch (e) {
+                    this.errorBanner = e.message;
+                    this.exitModalOpen = false;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            async addResource() {
                 this.resError = '';
                 if (!this.newResTitle.trim()) return;
                 if (this.newResUrl.trim() && !/^https?:\/\//i.test(this.newResUrl.trim())) {
                     this.resError = 'URL harus diawali http:// atau https://';
                     return;
                 }
-                this.resources.push({
-                    id: Date.now(),
-                    title: this.newResTitle.trim(),
-                    type: this.newResType,
-                    url: this.newResUrl.trim(),
-                    study_session_id: {{ (int) $session['id'] }},
-                });
-                this.newResTitle = '';
-                this.newResUrl = '';
+                try {
+                    const created = await this.postJson(`/sessions/${this.sessionId}/resources`, {
+                        title: this.newResTitle.trim(),
+                        type: this.newResType,
+                        url: this.newResUrl.trim() || null,
+                    });
+                    this.resources.unshift(created);
+                    this.newResTitle = '';
+                    this.newResUrl = '';
+                } catch (e) {
+                    this.resError = e.message;
+                }
             },
 
-            addNote() {
+            async deleteResource(id) {
+                try {
+                    await this.postJson(`/resources/${id}`, {}, 'DELETE');
+                    this.resources = this.resources.filter(r => r.id !== id);
+                } catch (e) {
+                    this.errorBanner = e.message;
+                }
+            },
+
+            async addNote() {
                 if (!this.newNoteBody.trim()) return;
-                this.notes.unshift({
-                    id: Date.now(),
-                    body: this.newNoteBody.trim(),
-                    study_session_id: {{ (int) $session['id'] }},
-                    created_at_human: 'Baru saja',
-                });
-                this.newNoteBody = '';
+                try {
+                    const created = await this.postJson(`/sessions/${this.sessionId}/notes`, {
+                        body: this.newNoteBody.trim(),
+                    });
+                    this.notes.unshift(created);
+                    this.newNoteBody = '';
+                } catch (e) {
+                    this.errorBanner = e.message;
+                }
             },
 
-            saveFlashcard() {
-                if (!this.cardQuestion.trim() || !this.cardAnswer.trim()) return;
-                this.cardQuestion = '';
-                this.cardAnswer = '';
-                this.cardModalOpen = false;
-                this.$dispatch('mock-toast', { message: 'Kartu ulasan dibuat (pratinjau UI).' });
+            async deleteNote(id) {
+                try {
+                    await this.postJson(`/notes/${id}`, {}, 'DELETE');
+                    this.notes = this.notes.filter(n => n.id !== id);
+                } catch (e) {
+                    this.errorBanner = e.message;
+                }
+            },
+
+            async saveFlashcard() {
+                if (!this.cardQuestion.trim() || !this.cardAnswer.trim() || this.cardSaving) return;
+                this.cardSaving = true;
+                try {
+                    await this.postJson('/flashcards', {
+                        question: this.cardQuestion.trim(),
+                        answer: this.cardAnswer.trim(),
+                        goal_id: {{ (int) $task['goal']['id'] }},
+                        topic_id: {{ (int) $task['topic']['id'] }},
+                        task_id: {{ (int) $task['id'] }},
+                    });
+                    this.cardQuestion = '';
+                    this.cardAnswer = '';
+                    this.cardModalOpen = false;
+                    this.$dispatch('app-toast', { message: 'Kartu ulasan berhasil dibuat.' });
+                } catch (e) {
+                    this.errorBanner = e.message;
+                } finally {
+                    this.cardSaving = false;
+                }
             }
         }"
          class="space-y-6">
@@ -165,6 +326,10 @@
             </div>
         </div>
 
+        <div x-show="errorBanner" style="display: none;" role="alert"
+             class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900"
+             x-text="errorBanner"></div>
+
         <!-- Panel Utama: Timer Fokus vs Ringkasan Setelah Selesai -->
         <template x-if="!isFinished">
             <section class="rounded-2xl border border-slate-200/90 bg-white p-6 text-center shadow-sm sm:p-10">
@@ -183,20 +348,24 @@
 
                 <div class="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-slate-600 tabular-nums">
                     <span>Istirahat: <strong class="text-slate-800" x-text="formatClock(pausedSeconds)"></strong></span>
-                    <span>Heartbeat: <strong class="text-slate-800" x-text="lastHeartbeatLabel"></strong></span>
+                    <span :class="heartbeatFailed ? 'text-rose-700' : 'text-slate-600'">
+                        Heartbeat: <strong x-text="lastHeartbeatLabel"></strong>
+                    </span>
                 </div>
 
                 <!-- Kontrol Utama -->
                 <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <button type="button"
+                            :disabled="busy"
                             @click="toggleBreak()"
-                            class="w-full sm:w-auto inline-flex min-h-[48px] min-w-[140px] items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors"
+                            class="w-full sm:w-auto inline-flex min-h-[48px] min-w-[140px] items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50 transition-colors"
                             x-text="isOnBreak ? 'Lanjut' : 'Istirahat'"></button>
 
                     <button type="button"
+                            :disabled="busy"
                             @click="finishSession()"
-                            class="w-full sm:w-auto inline-flex min-h-[48px] min-w-[140px] items-center justify-center rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white hover:bg-brand-700 transition-colors">
-                        Selesai
+                            class="w-full sm:w-auto inline-flex min-h-[48px] min-w-[140px] items-center justify-center rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 transition-colors">
+                        <span x-text="busy ? 'Memproses...' : 'Selesai'"></span>
                     </button>
                 </div>
             </section>
@@ -205,14 +374,21 @@
         <!-- Tampilan Setelah Klik Selesai: Animasi Streak + Refleksi Opsional + Ringkasan Sesi -->
         <template x-if="isFinished">
             <section class="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8 space-y-6">
-                <!-- Animasi Streak Menyala (muncul jika sub-tugas pertama selesai hari ini) -->
+                <!-- Animasi Streak Menyala -->
                 <div x-show="showStreakAnim"
                      x-transition
                      class="flex flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-brand-50 p-5 text-center sm:flex-row sm:text-left">
                     <x-pet-avatar stage="remaja" mood="ceria" label="Pet ceria dengan api streak menyala" size="sm" />
                     <div class="space-y-0.5">
-                        <p class="text-base font-bold text-slate-900">Streak menyala! {{ $streak_after_finish['current'] }} hari beruntun</p>
-                        <p class="text-xs font-medium text-amber-900">Rekor {{ $streak_after_finish['longest'] }} hari · Lencana baru terbuka!</p>
+                        <p class="text-base font-bold text-slate-900">
+                            Streak menyala! <span x-text="streakCurrent"></span> hari beruntun
+                        </p>
+                        <p class="text-xs font-medium text-amber-900">
+                            Rekor <span x-text="streakLongest"></span> hari
+                            <template x-if="newBadges.length > 0">
+                                <span> · Lencana baru terbuka!</span>
+                            </template>
+                        </p>
                     </div>
                 </div>
 
@@ -257,8 +433,9 @@
                         <div class="ml-auto flex flex-wrap gap-2">
                             <button type="button"
                                     x-show="!reflectionSaved"
-                                    @click="reflectionSaved = true; $dispatch('mock-toast', { message: 'Refleksi tersimpan (pratinjau UI).' })"
-                                    class="inline-flex min-h-[44px] items-center rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                                    :disabled="busy"
+                                    @click="saveReflection()"
+                                    class="inline-flex min-h-[44px] items-center rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                                 Simpan Refleksi
                             </button>
                             <a href="{{ route('tasks.history', $task['id']) }}"
@@ -293,6 +470,12 @@
                                     </template>
                                 </div>
                             </div>
+                            <button type="button"
+                                    x-show="!isFinished"
+                                    @click="deleteResource(res.id)"
+                                    class="text-xs font-semibold text-rose-700 hover:underline">
+                                Hapus
+                            </button>
                         </li>
                     </template>
                 </ul>
@@ -336,7 +519,15 @@
                     <template x-for="note in notes" :key="note.id">
                         <article class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
                             <p class="whitespace-pre-line text-sm text-slate-800" x-text="note.body"></p>
-                            <p class="mt-1.5 text-xs font-medium text-slate-600" x-text="note.created_at_human"></p>
+                            <div class="mt-1.5 flex items-center justify-between text-xs font-medium text-slate-600">
+                                <span x-text="note.created_at_human"></span>
+                                <button type="button"
+                                        x-show="!isFinished"
+                                        @click="deleteNote(note.id)"
+                                        class="font-semibold text-rose-700 hover:underline">
+                                    Hapus
+                                </button>
+                            </div>
                         </article>
                     </template>
                 </div>
@@ -359,13 +550,15 @@
 
                 <div class="mt-6 flex flex-col gap-2">
                     <button type="button"
+                            :disabled="busy"
                             @click="saveAndExit()"
-                            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">
+                            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                         Simpan dan keluar
                     </button>
                     <button type="button"
+                            :disabled="busy"
                             @click="discardAndExit()"
-                            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 hover:bg-rose-100">
+                            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
                         Keluar tanpa menyimpan
                     </button>
                     <button type="button"
@@ -376,6 +569,7 @@
                 </div>
             </div>
         </div>
+
         <!-- Modal Buat Kartu Ulasan (Paket B) -->
         <div x-show="cardModalOpen"
              x-transition.opacity
@@ -399,7 +593,9 @@
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="cardModalOpen = false" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
-                        <x-primary-button>Simpan</x-primary-button>
+                        <x-primary-button ::disabled="cardSaving">
+                            <span x-text="cardSaving ? 'Menyimpan...' : 'Simpan'"></span>
+                        </x-primary-button>
                     </div>
                 </form>
             </div>

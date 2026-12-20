@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="title">{{ $goal['title'] }}</x-slot>
 
-    <div x-data="{ addStageOpen: false, addTopicOpen: false, activeStageTitle: '' }"
-         @open-add-topic.window="activeStageTitle = $event.detail.stageTitle; addTopicOpen = true"
+    <div x-data="{ addStageOpen: false, addTopicOpen: false, activeStageId: null, activeStageTitle: '' }"
+         @open-add-topic.window="activeStageId = $event.detail.stageId; activeStageTitle = $event.detail.stageTitle; addTopicOpen = true"
          class="space-y-6">
         <!-- Navigasi Atas -->
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -25,12 +25,6 @@
                 </button>
             </div>
         </div>
-
-        @if (! empty($mockError))
-            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900" role="alert">
-                {{ $mockError }}
-            </div>
-        @endif
 
         <!-- Header Tujuan -->
         <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-7">
@@ -77,11 +71,13 @@
                     <p class="text-xs font-medium text-slate-700">
                         Diimpor {{ $latest_import_batch['created_at_human'] }} (item terkunci tidak dihapus saat urungkan)
                     </p>
-                    <button type="button"
-                            @click="$dispatch('mock-toast', { message: 'Import diurungkan untuk item belum terkunci (pratinjau UI).' })"
-                            class="inline-flex min-h-[36px] items-center text-xs font-semibold text-brand-700 hover:underline">
-                        Urungkan
-                    </button>
+                    <form method="POST" action="{{ route('import.undo', $latest_import_batch['id']) }}">
+                        @csrf
+                        <button type="submit"
+                                class="inline-flex min-h-[36px] items-center text-xs font-semibold text-brand-700 hover:underline">
+                            Urungkan
+                        </button>
+                    </form>
                 </div>
             @endif
         </section>
@@ -89,7 +85,7 @@
         <!-- Timeline Tahap & Topik (tombol pada topik hanya Buka) -->
         <section class="space-y-4">
             @forelse ($stages as $stage)
-                <x-stage-timeline :stage="$stage" :iteration="$loop->iteration" />
+                <x-stage-timeline :stage="$stage" :goal-id="$goal['id']" :iteration="$loop->iteration" />
             @empty
                 <x-empty-state title="Belum ada tahap" description="Tambahkan tahap pertama untuk mulai menyusun topik.">
                     <button type="button"
@@ -110,11 +106,11 @@
              aria-modal="true">
             <div @click.away="addStageOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-900">Tambah Tahap</h3>
-                <form @submit.prevent="addStageOpen = false; $dispatch('mock-toast', { message: 'Tahap ditambahkan (pratinjau UI).' })"
-                      class="mt-4 space-y-4">
+                <form method="POST" action="{{ route('stages.store', $goal['id']) }}" class="mt-4 space-y-4">
+                    @csrf
                     <div>
                         <label for="stage-title" class="block text-sm font-semibold text-slate-800">Nama tahap</label>
-                        <input id="stage-title" type="text" required class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
+                        <input id="stage-title" name="title" type="text" required value="{{ old('title') }}" class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="addStageOpen = false" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
@@ -134,20 +130,20 @@
             <div @click.away="addTopicOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-900">Tambah Topik</h3>
                 <p class="mt-1 text-xs font-medium text-slate-600" x-text="activeStageTitle"></p>
-                <form @submit.prevent="addTopicOpen = false; $dispatch('mock-toast', { message: 'Topik ditambahkan dengan 1 sub-tugas default (pratinjau UI).' })"
-                      class="mt-4 space-y-4">
+                <form method="POST" :action="'/stages/' + activeStageId + '/topics'" class="mt-4 space-y-4">
+                    @csrf
                     <div>
                         <label for="topic-title" class="block text-sm font-semibold text-slate-800">Judul topik</label>
-                        <input id="topic-title" type="text" required class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
+                        <input id="topic-title" name="title" type="text" required class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="topic-hours" class="block text-sm font-semibold text-slate-800">Jam</label>
-                            <input id="topic-hours" type="number" step="0.5" min="0" class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
+                            <input id="topic-hours" name="estimated_hours" type="number" step="0.5" min="0" class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
                         </div>
                         <div>
                             <label for="topic-due" class="block text-sm font-semibold text-slate-800">Tenggat</label>
-                            <input id="topic-due" type="date" class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
+                            <input id="topic-due" name="due_date" type="date" class="mt-1.5 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600" />
                         </div>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">

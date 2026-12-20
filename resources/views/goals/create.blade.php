@@ -10,7 +10,9 @@
     <section x-data="{ saving: false }" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-8">
         <h1 class="text-xl font-bold tracking-tight text-slate-900">Buat Tujuan</h1>
 
-        <form @submit.prevent="saving = true; setTimeout(() => { saving = false; $dispatch('mock-toast', { message: 'Tujuan disimpan (pratinjau UI Tahap 2).' }); }, 500)"
+        <form method="POST"
+              action="{{ route('goals.store') }}"
+              @submit="saving = true"
               class="mt-6 space-y-6">
             @csrf
 

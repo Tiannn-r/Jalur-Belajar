@@ -47,11 +47,15 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($goal['status'] !== 'aktif')
-                        <button type="button"
-                                @click="$dispatch('mock-toast', { message: 'Tujuan diaktifkan (pratinjau UI).' })"
-                                class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 transition-colors">
-                            Aktifkan
-                        </button>
+                        <form method="POST" action="{{ route('goals.status', $goal['id']) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="aktif" />
+                            <button type="submit"
+                                    class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 transition-colors">
+                                Aktifkan
+                            </button>
+                        </form>
                     @endif
 
                     <a href="{{ route('goals.show', $goal['id']) }}"

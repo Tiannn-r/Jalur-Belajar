@@ -4,6 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="theme-color" content="#B84A45">
+        <link rel="manifest" href="/manifest.webmanifest">
 
         <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name', 'JalurBelajar') }}</title>
 
@@ -27,6 +29,7 @@
                     setTimeout(() => { this.toastVisible = false; }, 3500);
                 }
             }"
+             @app-toast.window="showToast($event.detail.message)"
              @mock-toast.window="showToast($event.detail.message)"
              class="min-h-screen flex">
             @include('layouts.navigation')
@@ -88,7 +91,6 @@
                         </x-dropdown>
                     @else
                         <div class="flex items-center gap-2">
-                            <span class="hidden sm:inline rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">Pratinjau UI</span>
                             <a href="{{ route('login') }}"
                                class="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
                                 Masuk
