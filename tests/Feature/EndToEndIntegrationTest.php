@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Goal;
 use App\Models\ImportBatch;
 use App\Models\Stage;
+use App\Models\StudySession;
 use App\Models\Task;
 use App\Models\Topic;
 use App\Models\User;
@@ -15,7 +16,7 @@ class EndToEndIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_alur_lengkap_pengguna_dari_tujuan_hingga_progres_dan_import(): void
+    public function test_alur_lengkap_pengguna_v2_dari_tujuan_mode_fokus_streak_hingga_import(): void
     {
         $user = User::factory()->create();
 
@@ -23,13 +24,13 @@ class EndToEndIntegrationTest extends TestCase
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Belum ada tujuan belajar');
+            ->assertSee('Belum ada tujuan aktif');
 
         // 2. Buat tujuan belajar baru
         $this->actingAs($user)
             ->post('/goals', [
                 'title' => 'Kuasai Laravel 13',
-                'description' => 'Target MVP siap live.',
+                'description' => 'Target v2 siap live.',
                 'priority' => 'tinggi',
                 'status' => Goal::STATUS_AKTIF,
             ])
@@ -37,60 +38,48 @@ class EndToEndIntegrationTest extends TestCase
 
         $goal = Goal::where('user_id', $user->id)->firstOrFail();
 
-        // 3. Tambah tahap & topik
+        // 3. Tambah tahap & topik (otomatis buat 1 sub-tugas default)
         $this->actingAs($user)->post("/goals/{$goal->id}/stages", ['title' => 'Tahap 1: Inti'])->assertRedirect();
         $stage = Stage::where('goal_id', $goal->id)->firstOrFail();
 
         $this->actingAs($user)->post("/stages/{$stage->id}/topics", [
             'title' => 'Belajar Eloquent',
             'estimated_hours' => 5,
-            'status' => Topic::STATUS_SEDANG,
         ])->assertRedirect();
 
         $topic = Topic::where('stage_id', $stage->id)->firstOrFail();
+        $defaultTask = $topic->tasks()->firstOrFail();
 
-        // 4. Tambah sub-tugas dan centang selesai -> banner saran tandai topik selesai muncul
-        $this->actingAs($user)->post("/topics/{$topic->id}/tasks", ['title' => 'Pahami relasi hasMany'])->assertRedirect();
-        $task = Task::where('topic_id', $topic->id)->firstOrFail();
+        // 4. Buka Mode Fokus -> tambah catatan -> Selesai -> simpan refleksi
+        $this->actingAs($user)->get("/tasks/{$defaultTask->id}/focus")->assertOk();
+        $session = StudySession::where('task_id', $defaultTask->id)->firstOrFail();
 
-        $this->actingAs($user)->patch("/tasks/{$task->id}", ['is_done' => true])->assertRedirect();
-
-        $this->actingAs($user)
-            ->get("/topics/{$topic->id}")
-            ->assertOk()
-            ->assertSee('Semua sub-tugas selesai. Tandai topik selesai?');
-
-        // 5. Tandai topik selesai + tambah sumber belajar & catatan
-        $this->actingAs($user)->patch("/topics/{$topic->id}/status", ['status' => Topic::STATUS_SELESAI])->assertRedirect();
-
-        $this->actingAs($user)->post("/topics/{$topic->id}/resources", [
-            'title' => 'Laravel Docs',
-            'type' => 'link',
-            'url' => 'https://laravel.com/docs',
-        ])->assertSessionHasNoErrors();
-
-        $this->actingAs($user)->post("/topics/{$topic->id}/notes", [
+        $this->actingAs($user)->postJson("/sessions/{$session->id}/notes", [
             'body' => 'Eager loading mencegah N+1 query.',
-        ])->assertRedirect();
+        ])->assertStatus(201);
 
-        // 6. Cek /notes dengan pencarian
+        $finish = $this->actingAs($user)->postJson("/sessions/{$session->id}/finish")->assertOk();
+        $finish->assertJsonPath('streak_lit_now', true);
+        $finish->assertJsonPath('streak.current', 1);
+
+        $this->actingAs($user)->patchJson("/sessions/{$session->id}/reflection", [
+            'reflection' => 'Paham hasMany dan eager loading.',
+        ])->assertOk();
+
+        // 5. Topik otomatis selesai -> progres 100%, refleksi muncul di Jurnal
+        $this->assertSame(Topic::STATUS_SELESAI, $topic->fresh()->status);
+
         $this->actingAs($user)
-            ->get('/notes?q=Eager')
+            ->get('/journal?q=hasMany')
             ->assertOk()
-            ->assertSee('Eager loading mencegah N+1 query.');
+            ->assertSee('Paham hasMany dan eager loading.');
 
-        // 7. Cek /dashboard dan /goals/{goal} menampilkan progres 100% dan saran tandai tujuan selesai
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('100%');
 
-        $this->actingAs($user)
-            ->get("/goals/{$goal->id}")
-            ->assertOk()
-            ->assertSee('Semua topik selesai. Tandai tujuan selesai?');
-
-        // 8. Import roadmap lewat teks tempel -> pratinjau -> simpan -> urungkan
+        // 6. Import roadmap lewat teks tempel -> pratinjau -> simpan -> urungkan
         $this->actingAs($user)->post('/import/preview', [
             'source_type' => 'text',
             'text' => "# Belajar Docker\n## Dasar\n- Image dan Container (4 jam)\n  - Jalankan container pertama",
@@ -105,7 +94,7 @@ class EndToEndIntegrationTest extends TestCase
         $this->actingAs($user)->post('/import/commit', [
             'target_mode' => 'new',
             'goal_title' => 'Belajar Docker',
-            'start_date' => '2026-12-18',
+            'start_date' => '2026-12-20',
         ])->assertRedirect();
 
         $batch = ImportBatch::where('user_id', $user->id)->firstOrFail();

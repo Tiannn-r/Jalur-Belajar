@@ -80,7 +80,7 @@ class ReminderService
                 }
             }
 
-            $streak = $this->streakQueryService->forUser($user);
+            $streak = $this->streakQueryService->forUser($user, $nowUtc);
 
             // Jangan kirim pengingat streak jika hari ini sudah menyala atau merupakan hari istirahat
             if ($streak['is_lit_today'] || $streak['is_rest_day_today']) {

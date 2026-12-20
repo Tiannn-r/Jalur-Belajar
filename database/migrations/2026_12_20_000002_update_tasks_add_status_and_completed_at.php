@@ -19,12 +19,12 @@ return new class extends Migration
             $table->index(['topic_id', 'status'], 'tasks_topic_id_status_index');
         });
 
-        // Sinkronkan baris lama yang sudah ditandai is_done = true
+        // Sinkronkan baris lama yang sudah ditandai is_done = true (lintas MySQL & SQLite)
         DB::table('tasks')
             ->where('is_done', true)
             ->update([
                 'status' => 'selesai',
-                'completed_at' => DB::raw('COALESCE(completed_at, updated_at, NOW())'),
+                'completed_at' => DB::raw('COALESCE(completed_at, updated_at, CURRENT_TIMESTAMP)'),
             ]);
     }
 

@@ -47,24 +47,15 @@ class AuthorizationTest extends TestCase
 
         // Topic milik orang lain
         $this->actingAs($otherUser)->post("/stages/{$stage->id}/topics", ['title' => 'Topik Ilegal'])->assertForbidden();
-        $this->actingAs($otherUser)->patch("/topics/{$topic->id}/status", ['status' => Topic::STATUS_SELESAI])->assertForbidden();
+        $this->actingAs($otherUser)->patch("/topics/{$topic->id}", ['title' => 'Ubah Topik Ilegal'])->assertForbidden();
         $this->actingAs($otherUser)->delete("/topics/{$topic->id}")->assertForbidden();
 
         // Task, Resource, Note milik orang lain
         $this->actingAs($otherUser)->post("/topics/{$topic->id}/tasks", ['title' => 'Tugas Ilegal'])->assertForbidden();
-        $this->actingAs($otherUser)->patch("/tasks/{$task->id}", ['is_done' => true])->assertForbidden();
+        $this->actingAs($otherUser)->patch("/tasks/{$task->id}", ['title' => 'Ubah Tugas Ilegal'])->assertForbidden();
         $this->actingAs($otherUser)->delete("/tasks/{$task->id}")->assertForbidden();
 
-        $this->actingAs($otherUser)->post("/topics/{$topic->id}/resources", [
-            'title' => 'Link Ilegal',
-            'type' => 'link',
-            'url' => 'https://example.com',
-        ])->assertForbidden();
-        $this->actingAs($otherUser)->patch("/resources/{$resource->id}", ['is_done' => true])->assertForbidden();
         $this->actingAs($otherUser)->delete("/resources/{$resource->id}")->assertForbidden();
-
-        $this->actingAs($otherUser)->post("/topics/{$topic->id}/notes", ['body' => 'Catatan Ilegal'])->assertForbidden();
-        $this->actingAs($otherUser)->patch("/notes/{$note->id}", ['body' => 'Ubah Ilegal'])->assertForbidden();
         $this->actingAs($otherUser)->delete("/notes/{$note->id}")->assertForbidden();
 
         // Import batch milik orang lain

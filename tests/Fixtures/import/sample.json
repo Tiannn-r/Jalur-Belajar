@@ -1,0 +1,24 @@
+{
+  "title": "Belajar TypeScript",
+  "stages": [
+    {
+      "title": "Tahap 1: Tipe Dasar",
+      "description": "Pengenalan sistem tipe",
+      "topics": [
+        {
+          "title": "Primitive dan Union Types",
+          "estimated_hours": 3,
+          "status": "belum mulai",
+          "link": "https://www.typescriptlang.org/docs/",
+          "tasks": ["Latihan tipe primitif", "Latihan union dan literal"]
+        },
+        {
+          "title": "Generics Dasar",
+          "estimated_hours": 4,
+          "status": "belum mulai",
+          "tasks": []
+        }
+      ]
+    }
+  ]
+}

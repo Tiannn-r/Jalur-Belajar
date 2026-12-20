@@ -136,6 +136,8 @@ class TopicController extends Controller
 
     public function destroy(Topic $topic): RedirectResponse
     {
+        abort_unless($topic->stage?->goal?->user_id === auth()->id(), 403);
+
         $response = Gate::inspect('delete', $topic);
         if ($response->denied()) {
             return back()->with('error', $response->message() ?: 'Topik tidak bisa dihapus.');
@@ -153,8 +155,21 @@ class TopicController extends Controller
     {
         Gate::authorize('update', $stage);
 
-        $topicId = (int) $request->validated('topic_id');
-        $direction = (string) $request->validated('direction');
+        $validated = $request->validated();
+
+        if (! empty($validated['topic_ids'])) {
+            $ids = array_map('intval', $validated['topic_ids']);
+            DB::transaction(function () use ($stage, $ids): void {
+                foreach ($ids as $pos => $id) {
+                    $stage->topics()->where('id', $id)->update(['position' => $pos + 1]);
+                }
+            });
+
+            return back()->with('success', 'Urutan topik berhasil diperbarui.');
+        }
+
+        $topicId = (int) $validated['topic_id'];
+        $direction = (string) $validated['direction'];
 
         $topics = $stage->topics()->orderBy('position')->orderBy('id')->get()->values();
         $index = $topics->search(fn (Topic $t) => $t->id === $topicId);

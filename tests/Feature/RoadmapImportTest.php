@@ -38,7 +38,8 @@ MD;
         $this->assertSame(0, $parsed['summary']['errors']);
         $this->assertSame(2, $parsed['summary']['stages']);
         $this->assertSame(3, $parsed['summary']['topics']);
-        $this->assertSame(1, $parsed['summary']['tasks']);
+        // 2 topik tanpa sub-tugas mendapat 1 sub-tugas default + 1 sub-tugas eksplisit = 3
+        $this->assertSame(3, $parsed['summary']['tasks']);
         $this->assertSame('https://example.com/css', $parsed['items'][0]['topics'][1]['link']);
     }
 

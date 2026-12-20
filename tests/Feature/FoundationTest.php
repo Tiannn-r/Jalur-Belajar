@@ -90,7 +90,7 @@ class FoundationTest extends TestCase
             ->assertSee('JalurBelajar')
             ->assertSee('Dashboard')
             ->assertSee('Roadmap')
-            ->assertSee('Belum ada tujuan belajar');
+            ->assertSee('Belum ada tujuan aktif');
 
         // Setelah memiliki tujuan aktif, dashboard menampilkan ringkasan
         Goal::factory()->for($user)->create(['title' => 'Belajar Laravel', 'status' => Goal::STATUS_AKTIF]);
@@ -98,7 +98,7 @@ class FoundationTest extends TestCase
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Tujuan Aktif')
+            ->assertSee('Mau belajar apa hari ini?')
             ->assertSee('Belajar Laravel');
 
         $this->actingAs($user)

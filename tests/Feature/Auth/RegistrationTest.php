@@ -23,9 +23,23 @@ class RegistrationTest extends TestCase
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'terms_accepted' => '1',
         ]);
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_registration_requires_terms_acceptance(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'noterms@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $response->assertSessionHasErrors('terms_accepted');
+        $this->assertGuest();
     }
 }

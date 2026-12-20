@@ -20,8 +20,18 @@ class ReorderTopicsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'topic_ids' => ['required', 'array', 'min:1'],
+            'topic_id' => ['required_without:topic_ids', 'integer', 'exists:topics,id'],
+            'direction' => ['required_with:topic_id', 'in:up,down'],
+            'topic_ids' => ['required_without:topic_id', 'array', 'min:1'],
             'topic_ids.*' => ['integer', 'distinct'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'topic_id.required_without' => 'Topik yang akan dipindah wajib dipilih.',
+            'direction.in' => 'Arah pemindahan harus naik atau turun.',
         ];
     }
 }

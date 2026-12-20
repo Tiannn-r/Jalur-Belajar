@@ -1,0 +1,3 @@
+tahap,topik,deskripsi,estimasi_jam,tanggal_target,status,sub_tugas,link
+Tahap 1: Dasar,=SUM(A1:A5),+FORMULA,4,2027-02-01,belum mulai,-Tugas A;@Tugas B,https://example.com/safe
+Tahap 1: Dasar,Topik Tanpa Subtugas,Deskripsi bersih,3,2027-02-10,belum mulai,,https://example.com/clean

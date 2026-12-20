@@ -40,6 +40,7 @@ class ResourceController extends Controller
 
     public function destroy(Request $request, Resource $resource): RedirectResponse|JsonResponse
     {
+        abort_unless($resource->topic?->stage?->goal?->user_id === $request->user()->id, 403);
         $response = Gate::inspect('delete', $resource);
         if ($response->denied()) {
             $message = $response->message() ?: 'Sumber belajar terkunci tidak bisa dihapus.';

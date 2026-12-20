@@ -3,13 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Goal;
-use App\Models\Note;
-use App\Models\Resource;
 use App\Models\Stage;
+use App\Models\StudySession;
 use App\Models\Task;
 use App\Models\Topic;
 use App\Models\User;
-use App\Services\ProgressService;
+use App\Services\ProgressCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,7 +16,7 @@ class ProgressAndCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_crud_tujuan_tahap_topik_tugas_sumber_dan_catatan_berjalan_benar(): void
+    public function test_crud_tujuan_tahap_topik_sub_tugas_default_dan_hapus_dengan_konfirmasi_nama(): void
     {
         $user = User::factory()->create();
 
@@ -31,7 +30,7 @@ class ProgressAndCrudTest extends TestCase
         $goal = Goal::where('user_id', $user->id)->firstOrFail();
         $this->assertSame('Belajar MySQL', $goal->title);
 
-        // 2. Tambah 2 Tahap & Reorder
+        // 2. Tambah 2 Tahap & Reorder (arah up/down maupun array)
         $this->actingAs($user)->post("/goals/{$goal->id}/stages", ['title' => 'Tahap A'])->assertRedirect();
         $this->actingAs($user)->post("/goals/{$goal->id}/stages", ['title' => 'Tahap B'])->assertRedirect();
 
@@ -39,13 +38,14 @@ class ProgressAndCrudTest extends TestCase
         $this->assertCount(2, $stages);
 
         $this->actingAs($user)->patch("/goals/{$goal->id}/stages/reorder", [
-            'stage_ids' => [$stages[1]->id, $stages[0]->id],
+            'stage_id' => $stages[1]->id,
+            'direction' => 'up',
         ])->assertRedirect();
 
         $this->assertSame(1, $stages[1]->fresh()->position);
         $this->assertSame(2, $stages[0]->fresh()->position);
 
-        // 3. Tambah Topik & Ubah Status ke Selesai (completed_at terisi otomatis)
+        // 3. Tambah Topik -> otomatis mendapat 1 sub-tugas default bernama sama dengan topik
         $stage = $stages[0];
         $this->actingAs($user)->post("/stages/{$stage->id}/topics", [
             'title' => 'Index dan Query',
@@ -53,52 +53,43 @@ class ProgressAndCrudTest extends TestCase
         ])->assertRedirect();
 
         $topic = Topic::where('stage_id', $stage->id)->firstOrFail();
-        $this->assertNull($topic->completed_at);
+        $this->assertCount(1, $topic->tasks);
+        $this->assertSame('Index dan Query', $topic->tasks->first()->title);
 
-        $this->actingAs($user)->patch("/topics/{$topic->id}/status", [
-            'status' => Topic::STATUS_SELESAI,
-        ])->assertRedirect();
-
-        $this->assertSame(Topic::STATUS_SELESAI, $topic->fresh()->status);
-        $this->assertNotNull($topic->fresh()->completed_at);
-
-        // 4. Tambah & Centang Sub-tugas
+        // 4. Tambah sub-tugas tambahan & ubah judul saat masih belum selesai
         $this->actingAs($user)->post("/topics/{$topic->id}/tasks", ['title' => 'Latihan EXPLAIN'])->assertRedirect();
-        $task = Task::where('topic_id', $topic->id)->firstOrFail();
+        $addedTask = $topic->tasks()->where('title', 'Latihan EXPLAIN')->firstOrFail();
 
-        $this->actingAs($user)->patch("/tasks/{$task->id}", ['is_done' => true])->assertRedirect();
-        $this->assertTrue($task->fresh()->is_done);
+        $this->actingAs($user)->patch("/tasks/{$addedTask->id}", ['title' => 'Latihan EXPLAIN Analyze'])->assertRedirect();
+        $this->assertSame('Latihan EXPLAIN Analyze', $addedTask->fresh()->title);
 
-        // 5. Sumber Belajar: URL valid diterima, URL berbahaya ditolak
-        $this->actingAs($user)->post("/topics/{$topic->id}/resources", [
+        // 5. Mulai sesi, tambah sumber belajar (URL buruk ditolak, https diterima) & catatan
+        $this->actingAs($user)->postJson("/tasks/{$addedTask->id}/sessions/start")->assertOk();
+        $session = StudySession::where('task_id', $addedTask->id)->firstOrFail();
+
+        $this->actingAs($user)->postJson("/sessions/{$session->id}/resources", [
             'title' => 'URL Berbahaya',
             'type' => 'link',
             'url' => 'javascript:alert(1)',
-        ])->assertSessionHasErrors('url');
+        ])->assertStatus(422);
 
-        $this->actingAs($user)->post("/topics/{$topic->id}/resources", [
+        $this->actingAs($user)->postJson("/sessions/{$session->id}/resources", [
             'title' => 'Docs MySQL',
             'type' => 'link',
             'url' => 'https://dev.mysql.com/doc/',
-        ])->assertSessionHasNoErrors();
+        ])->assertStatus(201);
 
-        $this->assertDatabaseHas('resources', [
-            'topic_id' => $topic->id,
-            'title' => 'Docs MySQL',
-        ]);
-
-        // 6. Catatan
-        $this->actingAs($user)->post("/topics/{$topic->id}/notes", [
+        $this->actingAs($user)->postJson("/sessions/{$session->id}/notes", [
             'body' => 'Gunakan index komposit pada kolom filter utama.',
-        ])->assertRedirect();
+        ])->assertStatus(201);
 
-        $this->assertDatabaseHas('notes', [
-            'topic_id' => $topic->id,
-            'body' => 'Gunakan index komposit pada kolom filter utama.',
-        ]);
+        // 6. Hapus tujuan ditolak jika confirm_title salah, berhasil jika cocok persis
+        $this->actingAs($user)->delete("/goals/{$goal->id}", ['confirm_title' => 'Salah'])
+            ->assertSessionHasErrors('confirm_title');
+        $this->assertNotSoftDeleted('goals', ['id' => $goal->id]);
 
-        // 7. Soft delete tujuan
-        $this->actingAs($user)->delete("/goals/{$goal->id}")->assertRedirect();
+        $this->actingAs($user)->delete("/goals/{$goal->id}", ['confirm_title' => 'Belajar MySQL'])
+            ->assertRedirect(route('goals.index'));
         $this->assertSoftDeleted('goals', ['id' => $goal->id]);
     }
 
@@ -113,17 +104,11 @@ class ProgressAndCrudTest extends TestCase
         $deletedTopic = Topic::factory()->for($stage)->create(['status' => Topic::STATUS_BELUM_MULAI]);
         $deletedTopic->delete();
 
-        $service = app(ProgressService::class);
-        $stats = $service->goalStats($goal);
+        $calculator = app(ProgressCalculator::class);
+        $stats = $calculator->forGoal($goal);
 
-        // 1 selesai dari 2 topik aktif = 50% (topik soft-deleted tidak dihitung)
         $this->assertSame(2, $stats['total']);
         $this->assertSame(1, $stats['completed']);
         $this->assertSame(50, $stats['percent']);
-
-        $dashboard = $service->getDashboardData($user);
-        $this->assertSame(1, $dashboard['summary']['active_goals_count']);
-        $this->assertSame(50, $dashboard['summary']['average_progress']);
-        $this->assertNotNull($dashboard['nextTopic']);
     }
 }

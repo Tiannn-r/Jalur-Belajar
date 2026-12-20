@@ -39,6 +39,7 @@ class NoteController extends Controller
 
     public function destroy(Request $request, Note $note): RedirectResponse|JsonResponse
     {
+        abort_unless($note->topic?->stage?->goal?->user_id === $request->user()->id, 403);
         $response = Gate::inspect('delete', $note);
         if ($response->denied()) {
             $message = $response->message() ?: 'Catatan terkunci tidak bisa dihapus.';

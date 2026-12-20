@@ -26,10 +26,10 @@ class StreakQueryService
      *
      * @return array<string, mixed>
      */
-    public function forUser(User $user): array
+    public function forUser(User $user, ?Carbon $referenceNow = null): array
     {
         $tz = $user->effectiveTimezone();
-        $today = Carbon::now($tz)->toDateString();
+        $today = ($referenceNow ? $referenceNow->copy()->timezone($tz) : Carbon::now($tz))->toDateString();
 
         // Query 1: semua tanggal menyala (total tasks_completed >= 1 per tanggal)
         $litDates = DailyActivity::query()
@@ -109,7 +109,8 @@ class StreakQueryService
 
         $activities = DailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereBetween('activity_date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->whereDate('activity_date', '>=', $startDate->toDateString())
+            ->whereDate('activity_date', '<=', $endDate->toDateString())
             ->select(
                 'activity_date',
                 DB::raw('SUM(minutes) as total_minutes'),
@@ -122,7 +123,8 @@ class StreakQueryService
         $restDates = RestDay::query()
             ->where('user_id', $user->id)
             ->where('status', RestDay::STATUS_ACTIVE)
-            ->whereBetween('rest_date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->whereDate('rest_date', '>=', $startDate->toDateString())
+            ->whereDate('rest_date', '<=', $endDate->toDateString())
             ->pluck('rest_date')
             ->map(fn ($d) => Carbon::parse($d)->toDateString())
             ->flip()

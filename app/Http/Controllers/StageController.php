@@ -40,6 +40,8 @@ class StageController extends Controller
 
     public function destroy(Stage $stage): RedirectResponse
     {
+        abort_unless($stage->goal?->user_id === auth()->id(), 403);
+
         $response = Gate::inspect('delete', $stage);
         if ($response->denied()) {
             return back()->with('error', $response->message() ?: 'Tahap tidak bisa dihapus.');
@@ -54,8 +56,21 @@ class StageController extends Controller
     {
         Gate::authorize('update', $goal);
 
-        $stageId = (int) $request->validated('stage_id');
-        $direction = (string) $request->validated('direction');
+        $validated = $request->validated();
+
+        if (! empty($validated['stage_ids'])) {
+            $ids = array_map('intval', $validated['stage_ids']);
+            DB::transaction(function () use ($goal, $ids): void {
+                foreach ($ids as $pos => $id) {
+                    $goal->stages()->where('id', $id)->update(['position' => $pos + 1]);
+                }
+            });
+
+            return back()->with('success', 'Urutan tahap berhasil diperbarui.');
+        }
+
+        $stageId = (int) $validated['stage_id'];
+        $direction = (string) $validated['direction'];
 
         $stages = $goal->stages()->orderBy('position')->orderBy('id')->get()->values();
         $index = $stages->search(fn (Stage $s) => $s->id === $stageId);

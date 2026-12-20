@@ -9,7 +9,9 @@ class DestroyGoalRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $goal = $this->route('goal');
+
+        return $goal instanceof Goal && $this->user()?->can('delete', $goal) === true;
     }
 
     public function rules(): array

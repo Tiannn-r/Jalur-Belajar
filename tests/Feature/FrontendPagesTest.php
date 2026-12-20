@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Goal;
-use App\Models\Note;
 use App\Models\Stage;
+use App\Models\Task;
 use App\Models\Topic;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,11 +18,15 @@ class FrontendPagesTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Susun roadmap, pantau progres belajar.');
+            ->assertSee('JalurBelajar');
 
         $this->get('/syarat-ketentuan')
             ->assertOk()
-            ->assertSee('Syarat &amp; Ketentuan', false);
+            ->assertSee('Syarat');
+
+        $this->get('/kebijakan-privasi')
+            ->assertOk()
+            ->assertSee('Privasi');
     }
 
     public function test_tamu_diarahkan_ke_login_pada_semua_halaman_aplikasi(): void
@@ -31,18 +35,25 @@ class FrontendPagesTest extends TestCase
         $goal = Goal::factory()->for($user)->create();
         $stage = Stage::factory()->for($goal)->create();
         $topic = Topic::factory()->for($stage)->create();
+        $task = Task::factory()->for($topic)->create();
 
         $protectedUrls = [
             '/dashboard',
-            '/learning',
             '/goals',
             '/goals/create',
             "/goals/{$goal->id}",
             "/goals/{$goal->id}/edit",
             "/topics/{$topic->id}",
-            '/notes',
+            "/tasks/{$task->id}/focus",
+            "/tasks/{$task->id}/history",
+            '/streak',
+            '/settings/notifications',
             '/import',
             '/import/preview',
+            '/targets',
+            '/summary',
+            '/journal',
+            '/reviews',
             '/profile',
         ];
 
@@ -51,7 +62,7 @@ class FrontendPagesTest extends TestCase
         }
     }
 
-    public function test_semua_halaman_mvp_merender_data_database_nyata_untuk_pengguna_login(): void
+    public function test_semua_halaman_paket_a_dan_b_merender_data_database_nyata_untuk_pengguna_login(): void
     {
         $user = User::factory()->create();
         $goal = Goal::factory()->for($user)->create([
@@ -64,7 +75,7 @@ class FrontendPagesTest extends TestCase
             'status' => Topic::STATUS_SEDANG,
             'position' => 1,
         ]);
-        Note::factory()->for($topic)->create(['body' => 'Catatan nyata tersimpan di database.']);
+        $task = Task::factory()->for($topic)->create(['title' => 'Sub-tugas Routing', 'status' => Task::STATUS_BELUM]);
 
         $this->actingAs($user)
             ->get('/dashboard')
@@ -72,22 +83,20 @@ class FrontendPagesTest extends TestCase
             ->assertSee('Roadmap Nyata Laravel')
             ->assertSee('Routing dan Controller');
 
-        $this->actingAs($user)
-            ->get('/learning')
-            ->assertRedirect(route('topics.show', $topic));
-
-        $this->actingAs($user)
-            ->get('/goals')
-            ->assertOk()
-            ->assertSee('Roadmap Nyata Laravel');
-
+        $this->actingAs($user)->get('/goals')->assertOk()->assertSee('Roadmap Nyata Laravel');
         $this->actingAs($user)->get('/goals/create')->assertOk()->assertSee('Buat Tujuan');
         $this->actingAs($user)->get("/goals/{$goal->id}")->assertOk()->assertSee('Tahap Fondasi');
         $this->actingAs($user)->get("/goals/{$goal->id}/edit")->assertOk()->assertSee('Ubah Tujuan');
-        $this->actingAs($user)->get("/topics/{$topic->id}")->assertOk()->assertSee('Catatan nyata tersimpan di database.');
-        $this->actingAs($user)->get('/notes')->assertOk()->assertSee('Catatan nyata tersimpan di database.');
+        $this->actingAs($user)->get("/topics/{$topic->id}")->assertOk()->assertSee('Sub-tugas Routing');
+        $this->actingAs($user)->get("/tasks/{$task->id}/history")->assertOk()->assertSee('Sub-tugas Routing');
+        $this->actingAs($user)->get('/streak')->assertOk()->assertSee('Lencana Streak');
+        $this->actingAs($user)->get('/settings/notifications')->assertOk()->assertSee('Pengaturan Notifikasi');
         $this->actingAs($user)->get('/import')->assertOk()->assertSee('Import Roadmap');
         $this->actingAs($user)->get('/import/preview')->assertRedirect(route('import.index'));
-        $this->actingAs($user)->get('/profile')->assertOk()->assertSee('Pengaturan');
+        $this->actingAs($user)->get('/targets')->assertOk()->assertSee('Target');
+        $this->actingAs($user)->get('/summary')->assertOk()->assertSee('Ringkasan');
+        $this->actingAs($user)->get('/journal')->assertOk()->assertSee('Jurnal');
+        $this->actingAs($user)->get('/reviews')->assertOk()->assertSee('Ulasan Hari Ini');
+        $this->actingAs($user)->get('/profile')->assertOk()->assertSee('Zona Waktu');
     }
 }

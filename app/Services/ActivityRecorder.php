@@ -40,17 +40,29 @@ class ActivityRecorder
         $tasksCompleted = $sessions->where('status', StudySession::STATUS_COMPLETED)->count();
         $sessionsCount = $sessions->count();
 
-        return DailyActivity::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'goal_id' => $goalId,
-                'activity_date' => $localDate,
-            ],
-            [
+        $existing = DailyActivity::query()
+            ->where('user_id', $user->id)
+            ->where('goal_id', $goalId)
+            ->whereDate('activity_date', $localDate)
+            ->first();
+
+        if ($existing) {
+            $existing->update([
                 'minutes' => $minutes,
                 'tasks_completed' => $tasksCompleted,
                 'sessions_count' => $sessionsCount,
-            ]
-        );
+            ]);
+
+            return $existing->fresh();
+        }
+
+        return DailyActivity::create([
+            'user_id' => $user->id,
+            'goal_id' => $goalId,
+            'activity_date' => $localDate,
+            'minutes' => $minutes,
+            'tasks_completed' => $tasksCompleted,
+            'sessions_count' => $sessionsCount,
+        ]);
     }
 }

@@ -54,6 +54,8 @@ class TaskController extends Controller
 
     public function destroy(Task $task): RedirectResponse
     {
+        abort_unless($task->topic?->stage?->goal?->user_id === auth()->id(), 403);
+
         $response = Gate::inspect('delete', $task);
         if ($response->denied()) {
             return back()->with('error', $response->message() ?: 'Sub-tugas terkunci tidak bisa dihapus.');

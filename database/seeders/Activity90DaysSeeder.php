@@ -54,40 +54,58 @@ class Activity90DaysSeeder extends Seeder
             $minutes = 25 + (($offset * 13) % 55); // 25–79 menit
             $tasksCompleted = 1 + ($offset % 2);
 
-            DailyActivity::updateOrCreate(
-                [
-                    'user_id' => $user->id,
-                    'goal_id' => $goal->id,
-                    'activity_date' => $date,
-                ],
-                [
+            $existing = DailyActivity::query()
+                ->where('user_id', $user->id)
+                ->where('goal_id', $goal->id)
+                ->whereDate('activity_date', $date)
+                ->first();
+
+            if ($existing) {
+                $existing->update([
                     'minutes' => $minutes,
                     'tasks_completed' => $tasksCompleted,
                     'sessions_count' => $tasksCompleted,
-                ]
-            );
+                ]);
+            } else {
+                DailyActivity::create([
+                    'user_id' => $user->id,
+                    'goal_id' => $goal->id,
+                    'activity_date' => $date,
+                    'minutes' => $minutes,
+                    'tasks_completed' => $tasksCompleted,
+                    'sessions_count' => $tasksCompleted,
+                ]);
+            }
         }
 
         // Satu hari istirahat historis yang menjaga rekor 14 hari (offset 26)
-        RestDay::updateOrCreate(
-            [
+        $histRestDate = $today->copy()->subDays(26)->toDateString();
+        $histRest = RestDay::where('user_id', $user->id)->whereDate('rest_date', $histRestDate)->first();
+        if ($histRest) {
+            $histRest->update(['status' => RestDay::STATUS_ACTIVE]);
+        } else {
+            RestDay::create([
                 'user_id' => $user->id,
-                'rest_date' => $today->copy()->subDays(26)->toDateString(),
-            ],
-            ['status' => RestDay::STATUS_ACTIVE]
-        );
+                'rest_date' => $histRestDate,
+                'status' => RestDay::STATUS_ACTIVE,
+            ]);
+        }
 
         // Satu hari istirahat terjadwal dalam minggu yang sama (jika besok masih minggu ini, pakai besok)
         $endOfWeek = $today->copy()->endOfWeek(Carbon::SUNDAY);
         $upcomingRest = $today->copy()->addDay();
         if ($upcomingRest->lte($endOfWeek)) {
-            RestDay::updateOrCreate(
-                [
+            $upDate = $upcomingRest->toDateString();
+            $existingUp = RestDay::where('user_id', $user->id)->whereDate('rest_date', $upDate)->first();
+            if ($existingUp) {
+                $existingUp->update(['status' => RestDay::STATUS_ACTIVE]);
+            } else {
+                RestDay::create([
                     'user_id' => $user->id,
-                    'rest_date' => $upcomingRest->toDateString(),
-                ],
-                ['status' => RestDay::STATUS_ACTIVE]
-            );
+                    'rest_date' => $upDate,
+                    'status' => RestDay::STATUS_ACTIVE,
+                ]);
+            }
         }
 
         // Lencana permanen (3, 7, 14 hari sudah terbuka sesuai rekor 14 hari)

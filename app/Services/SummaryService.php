@@ -46,16 +46,18 @@ class SummaryService
 
         [$start, $end, $prevStart, $prevEnd, $periodLabel, $targetPeriod] = $this->resolvePeriod($tab, $now);
 
-        // Query periode berjalan (1 query + eager load goal titles)
+        // Query periode berjalan (1 query + whereDate agar inklusif di MySQL & SQLite)
         $currentRows = DailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereBetween('activity_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('activity_date', '>=', $start->toDateString())
+            ->whereDate('activity_date', '<=', $end->toDateString())
             ->get(['goal_id', 'activity_date', 'minutes', 'tasks_completed', 'sessions_count']);
 
         // Query periode sebelumnya untuk perbandingan (1 query agregat)
         $prevStats = DailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereBetween('activity_date', [$prevStart->toDateString(), $prevEnd->toDateString()])
+            ->whereDate('activity_date', '>=', $prevStart->toDateString())
+            ->whereDate('activity_date', '<=', $prevEnd->toDateString())
             ->selectRaw('COALESCE(SUM(minutes), 0) as total_minutes, COALESCE(SUM(tasks_completed), 0) as total_tasks')
             ->first();
 

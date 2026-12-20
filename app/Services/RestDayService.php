@@ -46,7 +46,8 @@ class RestDayService
 
         $usedInWeek = RestDay::where('user_id', $user->id)
             ->where('status', RestDay::STATUS_ACTIVE)
-            ->whereBetween('rest_date', [$weekStart, $weekEnd])
+            ->whereDate('rest_date', '>=', $weekStart)
+            ->whereDate('rest_date', '<=', $weekEnd)
             ->count();
 
         if ($usedInWeek >= self::WEEKLY_LIMIT) {

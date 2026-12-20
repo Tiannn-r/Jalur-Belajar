@@ -95,7 +95,8 @@ class TargetService
         // 1 query untuk seluruh daily_activities pada rentang target yang dibutuhkan
         $activities = DailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereBetween('activity_date', [$minDate, $maxDate])
+            ->whereDate('activity_date', '>=', $minDate)
+            ->whereDate('activity_date', '<=', $maxDate)
             ->get(['goal_id', 'activity_date', 'minutes', 'tasks_completed']);
 
         return $targets->map(function (Target $target) use ($boundsByTarget, $activities): array {
