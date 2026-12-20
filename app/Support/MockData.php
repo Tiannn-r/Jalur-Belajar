@@ -150,7 +150,7 @@ class MockData
                 ],
             ],
             'active_goals' => array_values(array_filter(self::goals(), fn ($g) => $g['status'] === 'aktif')),
-            'targets' => [],
+            'targets' => self::targets(),
         ];
     }
 
@@ -678,6 +678,271 @@ class MockData
                     ],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * Daftar target belajar tiruan Paket B (harian, mingguan, bulanan, tahunan).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function targets(bool $empty = false): array
+    {
+        if ($empty) {
+            return [];
+        }
+
+        return [
+            [
+                'id' => 1,
+                'title' => 'Belajar rutin tiap hari',
+                'period_type' => 'daily',
+                'period_label' => 'Harian',
+                'metric_type' => 'minutes',
+                'metric_label' => 'menit',
+                'target_value' => 45,
+                'current_value' => 35,
+                'percent' => 78,
+                'goal_id' => null,
+                'goal_title' => 'Semua tujuan',
+                'is_recurring' => true,
+            ],
+            [
+                'id' => 2,
+                'title' => 'Selesaikan 5 sub-tugas Laravel',
+                'period_type' => 'weekly',
+                'period_label' => 'Mingguan',
+                'metric_type' => 'tasks',
+                'metric_label' => 'sub-tugas',
+                'target_value' => 5,
+                'current_value' => 4,
+                'percent' => 80,
+                'goal_id' => 1,
+                'goal_title' => 'Belajar Laravel 13',
+                'is_recurring' => true,
+            ],
+            [
+                'id' => 3,
+                'title' => 'Sprint Desember 2026',
+                'period_type' => 'monthly',
+                'period_label' => 'Bulanan (Des 2026)',
+                'metric_type' => 'minutes',
+                'metric_label' => 'menit',
+                'target_value' => 900,
+                'current_value' => 620,
+                'percent' => 69,
+                'goal_id' => null,
+                'goal_title' => 'Semua tujuan',
+                'is_recurring' => false,
+            ],
+            [
+                'id' => 4,
+                'title' => 'Target tahunan 2026',
+                'period_type' => 'yearly',
+                'period_label' => 'Tahunan',
+                'metric_type' => 'tasks',
+                'metric_label' => 'sub-tugas',
+                'target_value' => 120,
+                'current_value' => 48,
+                'percent' => 40,
+                'goal_id' => null,
+                'goal_title' => 'Semua tujuan',
+                'is_recurring' => true,
+            ],
+        ];
+    }
+
+    /**
+     * Data Ringkasan 4 tab (today, week, month, year) sesuai docs/PLAN.md 3.8.
+     *
+     * @return array<string, mixed>
+     */
+    public static function summary(string $tab = 'week'): array
+    {
+        $map = [
+            'today' => [
+                'tab' => 'today',
+                'period_label' => 'Hari ini · 20 Des 2026',
+                'metrics' => [
+                    'total_minutes' => 45,
+                    'tasks_completed' => 2,
+                    'lit_days' => 1,
+                    'sessions_count' => 2,
+                    'top_goal' => ['title' => 'Belajar Laravel 13', 'minutes' => 45],
+                    'best_day' => ['date' => '20 Des 2026', 'minutes' => 45],
+                ],
+                'comparison' => ['minutes_diff_percent' => 15, 'tasks_diff' => 1],
+                'targets' => array_values(array_filter(self::targets(), fn ($t) => $t['period_type'] === 'daily')),
+            ],
+            'month' => [
+                'tab' => 'month',
+                'period_label' => 'Desember 2026',
+                'metrics' => [
+                    'total_minutes' => 620,
+                    'tasks_completed' => 19,
+                    'lit_days' => 15,
+                    'sessions_count' => 26,
+                    'top_goal' => ['title' => 'Belajar Laravel 13', 'minutes' => 490],
+                    'best_day' => ['date' => '14 Des 2026', 'minutes' => 85],
+                ],
+                'comparison' => ['minutes_diff_percent' => 24, 'tasks_diff' => 6],
+                'targets' => array_values(array_filter(self::targets(), fn ($t) => $t['period_type'] === 'monthly')),
+            ],
+            'year' => [
+                'tab' => 'year',
+                'period_label' => 'Tahun 2026',
+                'metrics' => [
+                    'total_minutes' => 1840,
+                    'tasks_completed' => 48,
+                    'lit_days' => 44,
+                    'sessions_count' => 72,
+                    'top_goal' => ['title' => 'Belajar Laravel 13', 'minutes' => 1320],
+                    'best_day' => ['date' => '14 Des 2026', 'minutes' => 85],
+                ],
+                'comparison' => ['minutes_diff_percent' => 100, 'tasks_diff' => 48],
+                'targets' => array_values(array_filter(self::targets(), fn ($t) => $t['period_type'] === 'yearly')),
+            ],
+            'week' => [
+                'tab' => 'week',
+                'period_label' => 'Minggu ini · 14–20 Des 2026',
+                'metrics' => [
+                    'total_minutes' => 245,
+                    'tasks_completed' => 7,
+                    'lit_days' => 6,
+                    'sessions_count' => 10,
+                    'top_goal' => ['title' => 'Belajar Laravel 13', 'minutes' => 195],
+                    'best_day' => ['date' => '14 Des 2026', 'minutes' => 85],
+                ],
+                'comparison' => ['minutes_diff_percent' => 18, 'tasks_diff' => 2],
+                'targets' => array_values(array_filter(self::targets(), fn ($t) => $t['period_type'] === 'weekly')),
+            ],
+        ];
+
+        return $map[$tab] ?? $map['week'];
+    }
+
+    /**
+     * Data Jurnal otomatis per tanggal dengan pencarian & filter tujuan.
+     *
+     * @return array<string, mixed>
+     */
+    public static function journal(?string $search = null, ?int $goalId = null, bool $empty = false): array
+    {
+        $days = $empty ? [] : [
+            [
+                'date_label' => 'Minggu, 20 Des 2026',
+                'entries' => [
+                    [
+                        'session_id' => 41,
+                        'goal_id' => 1,
+                        'goal_title' => 'Belajar Laravel 13',
+                        'task_title' => 'Latihan class dan method',
+                        'duration_minutes' => 25,
+                        'completed_time' => '20:30 WIB',
+                        'reflection' => 'Memahami encapsulation dan constructor property promotion di PHP 8.',
+                    ],
+                    [
+                        'session_id' => 40,
+                        'goal_id' => 2,
+                        'goal_title' => 'Dasar Desain UI Mobile-First',
+                        'task_title' => 'Hierarki Tipografi',
+                        'duration_minutes' => 20,
+                        'completed_time' => '09:40 WIB',
+                        'reflection' => 'Kontras teks minimal 4.5:1 membuat layar kecil tetap nyaman dibaca.',
+                    ],
+                ],
+            ],
+            [
+                'date_label' => 'Sabtu, 19 Des 2026',
+                'entries' => [
+                    [
+                        'session_id' => 38,
+                        'goal_id' => 1,
+                        'goal_title' => 'Belajar Laravel 13',
+                        'task_title' => 'Tailwind CSS Mobile-First',
+                        'duration_minutes' => 40,
+                        'completed_time' => '19:50 WIB',
+                        'reflection' => 'Mulai styling dari 360px dulu lalu perluas dengan breakpoint sm dan lg.',
+                    ],
+                ],
+            ],
+        ];
+
+        if ($goalId || ($search && trim($search) !== '')) {
+            $needle = mb_strtolower(trim((string) $search));
+            $filteredDays = [];
+
+            foreach ($days as $day) {
+                $entries = array_values(array_filter($day['entries'], function ($entry) use ($goalId, $needle) {
+                    if ($goalId && $entry['goal_id'] !== $goalId) {
+                        return false;
+                    }
+                    if ($needle !== '') {
+                        $haystack = mb_strtolower($entry['task_title'].' '.$entry['goal_title'].' '.($entry['reflection'] ?? ''));
+
+                        return str_contains($haystack, $needle);
+                    }
+
+                    return true;
+                }));
+
+                if (count($entries) > 0) {
+                    $filteredDays[] = [
+                        'date_label' => $day['date_label'],
+                        'entries' => $entries,
+                    ];
+                }
+            }
+
+            $days = $filteredDays;
+        }
+
+        return [
+            'search' => (string) ($search ?? ''),
+            'selected_goal_id' => $goalId,
+            'goals' => self::goals(),
+            'days' => $days,
+        ];
+    }
+
+    /**
+     * Antrean kartu Ulasan (Flashcard) hari ini.
+     *
+     * @return array<string, mixed>
+     */
+    public static function reviews(bool $empty = false): array
+    {
+        $cards = $empty ? [] : [
+            [
+                'id' => 1,
+                'question' => 'Apa fungsi eager loading (with / withCount) di Laravel?',
+                'answer' => 'Mengambil relasi dalam jumlah query minimum agar terhindar dari masalah N+1 query.',
+                'topic_title' => 'Migration dan Eloquent',
+                'interval_days' => 1,
+                'next_review_at' => '20 Des 2026',
+            ],
+            [
+                'id' => 2,
+                'question' => 'Bagaimana aturan dasar autoloading PSR-4 di Composer?',
+                'answer' => 'Prefix namespace dipetakan langsung ke direktori dasar sehingga nama class sesuai dengan path file.',
+                'topic_title' => 'Dasar PHP Modern',
+                'interval_days' => 3,
+                'next_review_at' => '20 Des 2026',
+            ],
+            [
+                'id' => 3,
+                'question' => 'Berapa rasio kontras minimum WCAG AA untuk teks normal?',
+                'answer' => 'Minimal 4.5:1 antara warna teks dan latar belakangnya.',
+                'topic_title' => 'Hierarki Tipografi',
+                'interval_days' => 7,
+                'next_review_at' => '20 Des 2026',
+            ],
+        ];
+
+        return [
+            'due_count' => count($cards),
+            'completed_today' => $empty ? 3 : 1,
+            'cards' => $cards,
         ];
     }
 }

@@ -4,6 +4,8 @@
     <div x-data="{
             pushEnabled: @js($settings['push_enabled']),
             emailEnabled: @js($settings['email_enabled']),
+            weeklySummaryEmail: @js($settings['weekly_summary_email']),
+            reviewReminderEnabled: @js($settings['review_reminder_enabled']),
             dailyTime: @js($settings['daily_reminder_time']),
             streakRiskTime: @js($settings['streak_risk_time']),
             permissionState: 'default',
@@ -93,13 +95,29 @@
                     </div>
                 </div>
 
-                <div class="border-t border-slate-100 pt-4">
+                <div class="space-y-3 border-t border-slate-100 pt-4">
                     <label class="flex min-h-[44px] cursor-pointer items-center justify-between gap-3">
                         <div>
                             <p class="text-sm font-semibold text-slate-900">Email cadangan</p>
                             <p class="text-xs text-slate-600">Kirim pengingat lewat email bila push tidak aktif.</p>
                         </div>
                         <input type="checkbox" x-model="emailEnabled" class="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-600" />
+                    </label>
+
+                    <label class="flex min-h-[44px] cursor-pointer items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-900">Email ringkasan mingguan</p>
+                            <p class="text-xs text-slate-600">Kirim rangkuman belajar tiap akhir pekan.</p>
+                        </div>
+                        <input type="checkbox" x-model="weeklySummaryEmail" class="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-600" />
+                    </label>
+
+                    <label class="flex min-h-[44px] cursor-pointer items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-slate-900">Pengingat ulasan</p>
+                            <p class="text-xs text-slate-600">Ingatkan jika ada kartu ulasan jatuh tempo hari ini.</p>
+                        </div>
+                        <input type="checkbox" x-model="reviewReminderEnabled" class="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-600" />
                     </label>
                 </div>
 

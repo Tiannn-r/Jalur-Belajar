@@ -111,5 +111,33 @@
                 </div>
             @endif
         </section>
+
+        <!-- Progres Target Aktif (Paket B) -->
+        @if (! empty($targets))
+            <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                    <h2 class="text-base font-bold text-slate-900">Progres Target</h2>
+                    <a href="{{ route('targets.index') }}" class="inline-flex min-h-[40px] items-center px-2 text-sm font-semibold text-brand-700 hover:underline">
+                        Semua
+                    </a>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    @foreach (array_slice($targets, 0, 4) as $target)
+                        <div class="rounded-xl border border-slate-200/90 p-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="truncate text-sm font-bold text-slate-900">{{ $target['title'] ?: $target['period_label'] }}</p>
+                                <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{{ $target['period_label'] }}</span>
+                            </div>
+                            <x-progress-bar :percent="$target['percent']" size="sm" class="mt-3" />
+                            <div class="mt-2 flex items-center justify-between text-xs font-medium text-slate-600 tabular-nums">
+                                <span>{{ $target['current_value'] }}/{{ $target['target_value'] }} {{ $target['metric_label'] }}</span>
+                                <span class="font-bold text-emerald-700">{{ $target['percent'] }}%</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </div>
 </x-app-layout>

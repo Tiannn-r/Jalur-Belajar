@@ -24,6 +24,9 @@
 
             notes: @js($notes),
             newNoteBody: '',
+            cardModalOpen: false,
+            cardQuestion: '',
+            cardAnswer: '',
 
             tickInterval: null,
             heartbeatInterval: null,
@@ -133,6 +136,14 @@
                     created_at_human: 'Baru saja',
                 });
                 this.newNoteBody = '';
+            },
+
+            saveFlashcard() {
+                if (!this.cardQuestion.trim() || !this.cardAnswer.trim()) return;
+                this.cardQuestion = '';
+                this.cardAnswer = '';
+                this.cardModalOpen = false;
+                this.$dispatch('mock-toast', { message: 'Kartu ulasan dibuat (pratinjau UI).' });
             }
         }"
          class="space-y-6">
@@ -142,9 +153,16 @@
                class="inline-flex min-h-[44px] items-center text-sm font-semibold text-slate-700 hover:text-slate-900">
                 Kembali
             </a>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                {{ $task['goal']['title'] }} · {{ $task['topic']['title'] }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button"
+                        @click="cardModalOpen = true"
+                        class="inline-flex min-h-[40px] items-center rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+                    Buat Kartu
+                </button>
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                    {{ $task['goal']['title'] }} · {{ $task['topic']['title'] }}
+                </span>
+            </div>
         </div>
 
         <!-- Panel Utama: Timer Fokus vs Ringkasan Setelah Selesai -->
@@ -356,6 +374,34 @@
                         Batal
                     </button>
                 </div>
+            </div>
+        </div>
+        <!-- Modal Buat Kartu Ulasan (Paket B) -->
+        <div x-show="cardModalOpen"
+             x-transition.opacity
+             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+             style="display: none;"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="create-card-title">
+            <div @click.away="cardModalOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <h3 id="create-card-title" class="text-lg font-bold text-slate-900">Buat Kartu Ulasan</h3>
+                <form @submit.prevent="saveFlashcard()" class="mt-4 space-y-4">
+                    <div>
+                        <label for="card-question" class="block text-sm font-semibold text-slate-800">Pertanyaan</label>
+                        <textarea id="card-question" rows="2" required x-model="cardQuestion"
+                                  class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600"></textarea>
+                    </div>
+                    <div>
+                        <label for="card-answer" class="block text-sm font-semibold text-slate-800">Jawaban</label>
+                        <textarea id="card-answer" rows="3" required x-model="cardAnswer"
+                                  class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="cardModalOpen = false" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
+                        <x-primary-button>Simpan</x-primary-button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

@@ -1,0 +1,153 @@
+<x-app-layout>
+    <x-slot name="title">Target</x-slot>
+
+    <div x-data="{
+            createOpen: false,
+            filterPeriod: 'all',
+            isRecurring: true
+        }"
+         class="space-y-6">
+        @if (! empty($mockError))
+            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900" role="alert">
+                {{ $mockError }}
+            </div>
+        @endif
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Target</h1>
+            <button type="button"
+                    @click="createOpen = true"
+                    class="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-colors">
+                Tambah Target
+            </button>
+        </div>
+
+        <!-- Filter Periode -->
+        <div class="flex flex-wrap gap-2">
+            @foreach (['all' => 'Semua', 'daily' => 'Harian', 'weekly' => 'Mingguan', 'monthly' => 'Bulanan', 'yearly' => 'Tahunan'] as $key => $label)
+                <button type="button"
+                        @click="filterPeriod = '{{ $key }}'"
+                        :class="filterPeriod === '{{ $key }}' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'"
+                        class="inline-flex min-h-[40px] items-center rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors">
+                    {{ $label }}
+                </button>
+            @endforeach
+        </div>
+
+        <!-- Daftar Target -->
+        @if (empty($targets))
+            <x-empty-state title="Belum ada target belajar" description="Buat target harian, mingguan, bulanan, atau tahunan.">
+                <button type="button" @click="createOpen = true"
+                        class="inline-flex min-h-[44px] items-center rounded-xl bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                    Tambah Target
+                </button>
+            </x-empty-state>
+        @else
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                @foreach ($targets as $target)
+                    <article x-show="filterPeriod === 'all' || filterPeriod === '{{ $target['period_type'] }}'"
+                             class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{{ $target['period_label'] }}</span>
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                        {{ $target['is_recurring'] ? 'Berulang' : 'Satu periode' }}
+                                    </span>
+                                </div>
+                                <h2 class="mt-2 text-base font-bold text-slate-900">
+                                    {{ $target['title'] ?: 'Target '.$target['period_label'] }}
+                                </h2>
+                                <p class="text-xs font-medium text-slate-600">{{ $target['goal_title'] }}</p>
+                            </div>
+
+                            <button type="button"
+                                    @click="$dispatch('mock-toast', { message: 'Target dihapus (pratinjau UI).' })"
+                                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                                    aria-label="Hapus target">&times;</button>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between text-xs font-semibold tabular-nums">
+                                <span class="text-slate-700">{{ $target['current_value'] }}/{{ $target['target_value'] }} {{ $target['metric_label'] }}</span>
+                                <span class="text-emerald-700">{{ $target['percent'] }}%</span>
+                            </div>
+                            <x-progress-bar :percent="$target['percent']" class="mt-2" />
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+
+        <!-- Modal Tambah Target -->
+        <div x-show="createOpen"
+             x-transition.opacity
+             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+             style="display: none;"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="new-target-title">
+            <div @click.away="createOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <h3 id="new-target-title" class="text-lg font-bold text-slate-900">Tambah Target</h3>
+                <form @submit.prevent="createOpen = false; $dispatch('mock-toast', { message: 'Target ditambahkan (pratinjau UI).' })"
+                      class="mt-4 space-y-4">
+                    <div>
+                        <label for="target-title" class="block text-sm font-semibold text-slate-800">Judul (opsional)</label>
+                        <input id="target-title" type="text" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="target-period" class="block text-sm font-semibold text-slate-800">Periode</label>
+                            <select id="target-period" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                                <option value="daily">Harian</option>
+                                <option value="weekly" selected>Mingguan</option>
+                                <option value="monthly">Bulanan</option>
+                                <option value="yearly">Tahunan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="target-metric" class="block text-sm font-semibold text-slate-800">Metrik</label>
+                            <select id="target-metric" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                                <option value="minutes">Menit belajar</option>
+                                <option value="tasks">Sub-tugas selesai</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="target-val" class="block text-sm font-semibold text-slate-800">Nilai target</label>
+                            <input id="target-val" type="number" min="1" required value="60" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                        </div>
+                        <div>
+                            <label for="target-goal" class="block text-sm font-semibold text-slate-800">Cakupan</label>
+                            <select id="target-goal" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm">
+                                <option value="">Semua tujuan</option>
+                                @foreach ($goals as $goal)
+                                    <option value="{{ $goal['id'] }}">{{ $goal['title'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <label class="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
+                        <input type="checkbox" x-model="isRecurring" class="h-4 w-4 rounded border-slate-300 text-brand-600" />
+                        <span>Berulang tiap periode</span>
+                    </label>
+                    <div x-show="!isRecurring" class="grid grid-cols-2 gap-3" style="display: none;">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700">Mulai</label>
+                            <input type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700">Sampai</label>
+                            <input type="date" class="mt-1 block min-h-[44px] w-full rounded-xl border-slate-300 text-sm" />
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="createOpen = false" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
+                        <x-primary-button>Simpan</x-primary-button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</x-app-layout>

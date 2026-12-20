@@ -156,4 +156,38 @@ class MockPageController extends Controller
 
         return response()->view("errors.{$code}", [], $code);
     }
+
+    // --- Paket B ---
+
+    public function targetsIndex(Request $request): View
+    {
+        return view('targets.index', [
+            'targets' => MockData::targets($request->boolean('empty')),
+            'goals' => MockData::goals(),
+            'mockError' => $request->boolean('error') ? 'Gagal menyimpan target (simulasi error).' : null,
+        ]);
+    }
+
+    public function summaryIndex(Request $request): View
+    {
+        $tab = (string) $request->query('tab', 'week');
+
+        return view('summary.index', MockData::summary($tab));
+    }
+
+    public function journalIndex(Request $request): View
+    {
+        $goalId = $request->filled('goal_id') ? (int) $request->query('goal_id') : null;
+
+        return view('journal.index', MockData::journal(
+            search: $request->query('q'),
+            goalId: $goalId,
+            empty: $request->boolean('empty'),
+        ));
+    }
+
+    public function reviewsIndex(Request $request): View
+    {
+        return view('reviews.index', MockData::reviews($request->boolean('empty')));
+    }
 }

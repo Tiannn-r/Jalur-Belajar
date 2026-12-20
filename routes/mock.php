@@ -29,3 +29,9 @@ Route::get('/import/preview', [MockPageController::class, 'importPreview'])->nam
 
 // Pratinjau halaman error 403/404/500 untuk review Tahap 2
 Route::get('/errors/{code}', [MockPageController::class, 'errorPreview'])->whereNumber('code')->name('errors.preview');
+
+// Paket B (Target, Ringkasan, Jurnal, Ulasan)
+Route::get('/targets', [MockPageController::class, 'targetsIndex'])->name('targets.index');
+Route::get('/summary', [MockPageController::class, 'summaryIndex'])->name('summary.index');
+Route::get('/journal', [MockPageController::class, 'journalIndex'])->name('journal.index');
+Route::get('/reviews', [MockPageController::class, 'reviewsIndex'])->name('reviews.index');
