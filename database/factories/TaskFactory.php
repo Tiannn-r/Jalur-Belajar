@@ -16,8 +16,10 @@ class TaskFactory extends Factory
         return [
             'topic_id' => Topic::factory(),
             'title' => fake()->sentence(4),
+            'status' => Task::STATUS_BELUM,
             'is_done' => false,
             'position' => fake()->numberBetween(1, 10),
+            'completed_at' => null,
         ];
     }
 }

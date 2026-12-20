@@ -11,6 +11,7 @@ class UpdateTaskRequest extends FormRequest
     {
         $task = $this->route('task');
 
+        // Sub-tugas selesai (terkunci) otomatis ditolak oleh TaskPolicy::update
         return $task instanceof Task && $this->user()?->can('update', $task) === true;
     }
 
@@ -20,8 +21,15 @@ class UpdateTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => ['sometimes', 'required', 'string', 'max:255'],
-            'is_done' => ['sometimes', 'boolean'],
+            'title' => ['required', 'string', 'max:255'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Judul sub-tugas wajib diisi.',
+            'title.max' => 'Judul sub-tugas maksimal 255 karakter.',
         ];
     }
 }

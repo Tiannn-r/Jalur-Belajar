@@ -1,0 +1,18 @@
+{
+  "name": "JalurBelajar",
+  "short_name": "JalurBelajar",
+  "description": "Aplikasi belajar terarah dengan roadmap, Mode Fokus, dan streak harian.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F6",
+  "theme_color": "#B84A45",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48 64x64",
+      "type": "image/x-icon"
+    }
+  ]
+}

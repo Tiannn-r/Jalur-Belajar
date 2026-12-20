@@ -21,8 +21,7 @@ class ImportController extends Controller
     public function __construct(
         private readonly RoadmapImportParser $parser,
         private readonly RoadmapImportService $importService,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): View
     {
@@ -52,7 +51,6 @@ class ImportController extends Controller
             $format = 'markdown';
         }
 
-        // File mentah tidak disimpan ke disk; hanya hasil parsing yang ditaruh sementara di sesi
         $parsed = $this->parser->parse($content, $format, $sourceType);
         $request->session()->put('import_preview', $parsed);
 
@@ -113,20 +111,24 @@ class ImportController extends Controller
         $createdNewGoal = $importBatch->created_new_goal;
 
         try {
-            $this->importService->undo($importBatch);
+            $summary = $this->importService->undo($importBatch);
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        if ($createdNewGoal || ! $goalId) {
+        $message = $summary['skipped_locked_count'] > 0
+            ? 'Import diurungkan untuk item yang belum selesai. Item yang sudah selesai (terkunci) tetap dipertahankan.'
+            : 'Import berhasil diurungkan.';
+
+        if ($createdNewGoal && $summary['skipped_locked_count'] === 0) {
             return redirect()
                 ->route('goals.index')
-                ->with('success', 'Import berhasil diurungkan.');
+                ->with('success', $message);
         }
 
         return redirect()
             ->route('goals.show', $goalId)
-            ->with('success', 'Import berhasil diurungkan.');
+            ->with('success', $message);
     }
 
     public function template(string $format): Response

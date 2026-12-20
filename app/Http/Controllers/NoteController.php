@@ -6,59 +6,55 @@ use App\Http\Requests\StoreNoteRequest;
 use App\Http\Requests\UpdateNoteRequest;
 use App\Models\Note;
 use App\Models\Topic;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\View\View;
 
 class NoteController extends Controller
 {
-    public function index(Request $request): View
-    {
-        $search = trim((string) $request->query('q', ''));
-
-        $query = Note::query()
-            ->with(['topic.stage.goal'])
-            ->whereHas('topic.stage.goal', fn ($q) => $q->where('user_id', $request->user()->id))
-            ->latest('updated_at');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('body', 'like', '%'.$search.'%')
-                    ->orWhereHas('topic', fn ($tq) => $tq->where('title', 'like', '%'.$search.'%'));
-            });
-        }
-
-        $notes = $query->paginate(15)->withQueryString();
-
-        return view('notes.index', [
-            'notes' => $notes,
-            'search' => $search,
-        ]);
-    }
-
     public function store(StoreNoteRequest $request, Topic $topic): RedirectResponse
     {
-        $topic->notes()->create([
+        Gate::authorize('update', $topic);
+
+        Note::create([
+            'topic_id' => $topic->id,
             'body' => $request->validated('body'),
         ]);
 
-        return back()->with('success', 'Catatan disimpan.');
+        return back()->with('success', 'Catatan berhasil ditambahkan.');
     }
 
     public function update(UpdateNoteRequest $request, Note $note): RedirectResponse
     {
-        $note->update($request->validated());
+        $response = Gate::inspect('update', $note);
+        if ($response->denied()) {
+            return back()->with('error', $response->message() ?: 'Catatan terkunci tidak bisa diubah.');
+        }
 
-        return back()->with('success', 'Catatan diperbarui.');
+        $note->update(['body' => $request->validated('body')]);
+
+        return back()->with('success', 'Catatan berhasil diperbarui.');
     }
 
-    public function destroy(Note $note): RedirectResponse
+    public function destroy(Request $request, Note $note): RedirectResponse|JsonResponse
     {
-        Gate::authorize('delete', $note);
+        $response = Gate::inspect('delete', $note);
+        if ($response->denied()) {
+            $message = $response->message() ?: 'Catatan terkunci tidak bisa dihapus.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 403);
+            }
+
+            return back()->with('error', $message);
+        }
 
         $note->delete();
 
-        return back()->with('success', 'Catatan dihapus.');
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Catatan berhasil dihapus.']);
+        }
+
+        return back()->with('success', 'Catatan berhasil dihapus.');
     }
 }

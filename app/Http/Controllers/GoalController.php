@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DestroyGoalRequest;
 use App\Http\Requests\StoreGoalRequest;
 use App\Http\Requests\UpdateGoalRequest;
 use App\Http\Requests\UpdateGoalStatusRequest;
 use App\Models\Goal;
 use App\Models\ImportBatch;
+use App\Models\Stage;
 use App\Models\Topic;
-use App\Services\ProgressService;
+use App\Services\ProgressCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -16,42 +18,20 @@ use Illuminate\View\View;
 
 class GoalController extends Controller
 {
-    public function __construct(private readonly ProgressService $progressService)
-    {
-    }
+    public function __construct(
+        private readonly ProgressCalculator $progressCalculator,
+    ) {}
 
     public function index(Request $request): View
     {
         $currentStatus = (string) $request->query('status', 'semua');
+        $filter = in_array($currentStatus, Goal::STATUSES, true) ? $currentStatus : null;
 
-        $query = Goal::query()
-            ->where('user_id', $request->user()->id)
-            ->withCount([
-                'topics',
-                'topics as completed_topics_count' => fn ($q) => $q->where('topics.status', Topic::STATUS_SELESAI),
-            ])
-            ->latest('updated_at');
-
-        if ($currentStatus !== 'semua' && in_array($currentStatus, Goal::STATUSES, true)) {
-            $query->where('status', $currentStatus);
-        } else {
-            $currentStatus = 'semua';
-        }
-
-        $goals = $query->paginate(10)->withQueryString();
-        $goals->getCollection()->transform(function (Goal $goal) {
-            $goal->setAttribute(
-                'progress_percent',
-                $this->progressService->calculatePercent((int) $goal->completed_topics_count, (int) $goal->topics_count)
-            );
-            $goal->setAttribute('icon_text', mb_strtoupper(mb_substr($goal->title, 0, 2)));
-
-            return $goal;
-        });
+        $goals = $this->progressCalculator->goalsIndexList($request->user(), $filter);
 
         return view('goals.index', [
             'goals' => $goals,
-            'currentStatus' => $currentStatus,
+            'currentStatus' => $filter ?? 'semua',
         ]);
     }
 
@@ -62,18 +42,9 @@ class GoalController extends Controller
 
     public function store(StoreGoalRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
-
-        $goal = $request->user()->goals()->create([
-            'title' => $validated['title'],
-            'description' => $validated['description'] ?? null,
-            'motivation' => $validated['motivation'] ?? null,
-            'start_level' => $validated['start_level'] ?? null,
-            'target_level' => $validated['target_level'] ?? null,
-            'start_date' => $validated['start_date'] ?? null,
-            'target_date' => $validated['target_date'] ?? null,
-            'priority' => $validated['priority'] ?? 'sedang',
-            'status' => $validated['status'] ?? Goal::STATUS_AKTIF,
+        $goal = Goal::create([
+            ...$request->validated(),
+            'user_id' => $request->user()->id,
         ]);
 
         return redirect()
@@ -81,39 +52,81 @@ class GoalController extends Controller
             ->with('success', 'Tujuan belajar berhasil dibuat.');
     }
 
-    public function show(Goal $goal): View
+    public function show(Request $request, Goal $goal): View
     {
         Gate::authorize('view', $goal);
 
-        // Eager loading bertingkat + withCount untuk mencegah query N+1
         $goal->load([
-            'stages' => fn ($q) => $q->orderBy('position')->withCount([
-                'topics',
-                'topics as completed_topics_count' => fn ($tq) => $tq->where('status', Topic::STATUS_SELESAI),
-            ]),
-            'stages.topics' => fn ($q) => $q->orderBy('position')->withCount([
-                'tasks',
-                'tasks as completed_tasks_count' => fn ($tq) => $tq->where('is_done', true),
-                'resources',
-                'notes',
-            ]),
+            'stages' => fn ($q) => $q->orderBy('position'),
+            'stages.topics' => fn ($q) => $q->orderBy('position')->with(['tasks:id,topic_id,status,is_done']),
         ]);
 
-        $totalTopics = (int) $goal->stages->sum('topics_count');
-        $completedTopics = (int) $goal->stages->sum('completed_topics_count');
+        $progress = $this->progressCalculator->forGoal($goal);
+        $tz = $request->user()->effectiveTimezone();
 
-        $goal->setAttribute('topics_count', $totalTopics);
-        $goal->setAttribute('completed_topics_count', $completedTopics);
-        $goal->setAttribute('progress_percent', $this->progressService->calculatePercent($completedTopics, $totalTopics));
-
-        $latestImportBatch = $goal->importBatches()
+        $latestBatch = $goal->importBatches()
             ->where('status', ImportBatch::STATUS_COMPLETED)
-            ->latest('created_at')
+            ->latest('id')
             ->first();
 
+        $hasLockedGoal = false;
+        $stagesData = $goal->stages->map(function (Stage $stage) use (&$hasLockedGoal): array {
+            $topicsData = $stage->topics->map(function (Topic $topic) use (&$hasLockedGoal): array {
+                $tasksCount = $topic->tasks->count();
+                $completedTasks = $topic->tasks->filter(fn ($t) => $t->isLocked())->count();
+                $topicHasLocked = $completedTasks > 0;
+                if ($topicHasLocked) {
+                    $hasLockedGoal = true;
+                }
+
+                return [
+                    'id' => $topic->id,
+                    'title' => $topic->title,
+                    'status' => $topic->status,
+                    'estimated_hours' => $topic->estimated_hours !== null ? (float) $topic->estimated_hours : null,
+                    'due_date' => $topic->due_date?->toDateString(),
+                    'tasks_count' => $tasksCount,
+                    'completed_tasks_count' => $completedTasks,
+                    'has_locked_items' => $topicHasLocked,
+                ];
+            })->values()->all();
+
+            $completedTopics = $stage->topics->where('status', Topic::STATUS_SELESAI)->count();
+            $totalTopics = $stage->topics->count();
+            $stageHasLocked = collect($topicsData)->contains(fn ($t) => $t['has_locked_items']);
+
+            return [
+                'id' => $stage->id,
+                'title' => $stage->title,
+                'description' => $stage->description,
+                'position' => $stage->position,
+                'is_completed' => $totalTopics > 0 && $completedTopics === $totalTopics,
+                'has_locked_items' => $stageHasLocked,
+                'completed_topics_count' => $completedTopics,
+                'topics_count' => $totalTopics,
+                'topics' => $topicsData,
+            ];
+        })->values()->all();
+
         return view('goals.show', [
-            'goal' => $goal,
-            'latestImportBatch' => $latestImportBatch,
+            'goal' => [
+                'id' => $goal->id,
+                'title' => $goal->title,
+                'description' => $goal->description,
+                'motivation' => $goal->motivation,
+                'status' => $goal->status,
+                'priority' => $goal->priority,
+                'target_date' => $goal->target_date?->toDateString(),
+                'progress_percent' => $progress['percent'],
+                'completed_topics_count' => $progress['completed'],
+                'topics_count' => $progress['total'],
+                'has_locked_items' => $hasLockedGoal,
+            ],
+            'latest_import_batch' => $latestBatch ? [
+                'id' => $latestBatch->id,
+                'created_at_human' => $latestBatch->created_at?->timezone($tz)->translatedFormat('d M Y, H:i'),
+            ] : null,
+            'stages' => $stagesData,
         ]);
     }
 
@@ -121,26 +134,32 @@ class GoalController extends Controller
     {
         Gate::authorize('update', $goal);
 
-        return view('goals.edit', ['goal' => $goal]);
+        return view('goals.edit', [
+            'goal' => $goal,
+        ]);
     }
 
     public function update(UpdateGoalRequest $request, Goal $goal): RedirectResponse
     {
+        Gate::authorize('update', $goal);
+
         $goal->update($request->validated());
 
         return redirect()
             ->route('goals.show', $goal)
-            ->with('success', 'Tujuan belajar berhasil diperbarui.');
+            ->with('success', 'Perubahan tujuan berhasil disimpan.');
     }
 
     public function updateStatus(UpdateGoalStatusRequest $request, Goal $goal): RedirectResponse
     {
+        Gate::authorize('update', $goal);
+
         $goal->update(['status' => $request->validated('status')]);
 
-        return back()->with('success', 'Status tujuan diperbarui.');
+        return back()->with('success', 'Status tujuan berhasil diperbarui.');
     }
 
-    public function destroy(Goal $goal): RedirectResponse
+    public function destroy(DestroyGoalRequest $request, Goal $goal): RedirectResponse
     {
         Gate::authorize('delete', $goal);
 
@@ -148,6 +167,6 @@ class GoalController extends Controller
 
         return redirect()
             ->route('goals.index')
-            ->with('success', 'Tujuan belajar berhasil dihapus.');
+            ->with('success', 'Tujuan beserta seluruh datanya berhasil dihapus.');
     }
 }

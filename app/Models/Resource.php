@@ -14,6 +14,8 @@ class Resource extends Model
 
     protected $fillable = [
         'topic_id',
+        'task_id',
+        'study_session_id',
         'title',
         'type',
         'url',
@@ -27,11 +29,18 @@ class Resource extends Model
         ];
     }
 
-    /**
-     * Topik induk dari sumber belajar ini.
-     */
     public function topic(): BelongsTo
     {
         return $this->belongsTo(Topic::class);
+    }
+
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
+    }
+
+    public function studySession(): BelongsTo
+    {
+        return $this->belongsTo(StudySession::class);
     }
 }

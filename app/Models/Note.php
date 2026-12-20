@@ -14,14 +14,23 @@ class Note extends Model
 
     protected $fillable = [
         'topic_id',
+        'task_id',
+        'study_session_id',
         'body',
     ];
 
-    /**
-     * Topik induk dari catatan ini.
-     */
     public function topic(): BelongsTo
     {
         return $this->belongsTo(Topic::class);
+    }
+
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
+    }
+
+    public function studySession(): BelongsTo
+    {
+        return $this->belongsTo(StudySession::class);
     }
 }

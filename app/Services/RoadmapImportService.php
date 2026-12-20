@@ -15,9 +15,13 @@ use RuntimeException;
 
 class RoadmapImportService
 {
+    public function __construct(
+        private readonly TopicTaskService $topicTaskService = new TopicTaskService(),
+    ) {}
+
     /**
      * Simpan hasil pratinjau import dalam satu transaksi database.
-     * Jika terjadi kegagalan di tengah proses, seluruh perubahan dibatalkan (rollback).
+     * Topik tanpa sub-tugas otomatis dibuatkan 1 sub-tugas default bernama sama dengan topik.
      *
      * @param array<string, mixed> $parsed
      * @param array<string, mixed> $options
@@ -47,7 +51,6 @@ class RoadmapImportService
                 ]);
                 $stagePositionOffset = 0;
             } else {
-                // Pastikan tujuan yang dipilih benar-benar milik pengguna ini
                 $goal = Goal::where('user_id', $user->id)
                     ->findOrFail((int) ($options['target_goal_id'] ?? 0));
                 $stagePositionOffset = (int) $goal->stages()->max('position');
@@ -81,39 +84,53 @@ class RoadmapImportService
                 $stagesSaved++;
 
                 foreach (($stageData['topics'] ?? []) as $topicIdx => $topicData) {
-                    $status = $topicData['status'] ?? Topic::STATUS_BELUM_MULAI;
+                    // Status awal topik impor selalu mengikuti progres sub-tugas (belum mulai)
                     $topic = Topic::create([
                         'stage_id' => $stage->id,
                         'title' => $topicData['title'],
                         'description' => $topicData['description'] ?? null,
                         'estimated_hours' => $topicData['estimated_hours'] ?? null,
                         'due_date' => $topicData['due_date'] ?? null,
-                        'status' => $status,
+                        'status' => Topic::STATUS_BELUM_MULAI,
                         'position' => $topicIdx + 1,
-                        'completed_at' => $status === Topic::STATUS_SELESAI ? now() : null,
+                        'completed_at' => null,
                         'import_batch_id' => $batch->id,
                     ]);
                     $topicsSaved++;
 
+                    $rawTasks = $topicData['tasks'] ?? [];
+                    $firstTask = null;
+
+                    if (empty($rawTasks)) {
+                        // Aturan A1: topik tanpa sub-tugas otomatis mendapat 1 sub-tugas default bernama sama dengan topik
+                        $firstTask = $this->topicTaskService->ensureDefaultTask($topic, $batch->id);
+                        if ($firstTask) {
+                            $tasksSaved++;
+                        }
+                    } else {
+                        foreach ($rawTasks as $taskIdx => $taskTitle) {
+                            $createdTask = Task::create([
+                                'topic_id' => $topic->id,
+                                'title' => $taskTitle,
+                                'status' => Task::STATUS_BELUM,
+                                'is_done' => false,
+                                'position' => $taskIdx + 1,
+                                'import_batch_id' => $batch->id,
+                            ]);
+                            $firstTask ??= $createdTask;
+                            $tasksSaved++;
+                        }
+                    }
+
                     if (! empty($topicData['link'])) {
                         Resource::create([
                             'topic_id' => $topic->id,
+                            'task_id' => $firstTask?->id,
                             'title' => $topicData['link_title'] ?? 'Sumber Belajar',
                             'type' => 'link',
                             'url' => $topicData['link'],
                             'is_done' => false,
                         ]);
-                    }
-
-                    foreach (($topicData['tasks'] ?? []) as $taskIdx => $taskTitle) {
-                        Task::create([
-                            'topic_id' => $topic->id,
-                            'title' => $taskTitle,
-                            'is_done' => false,
-                            'position' => $taskIdx + 1,
-                            'import_batch_id' => $batch->id,
-                        ]);
-                        $tasksSaved++;
                     }
                 }
             }
@@ -129,25 +146,74 @@ class RoadmapImportService
     }
 
     /**
-     * Urungkan import yang sebelumnya berhasil dalam satu transaksi.
+     * Urungkan import dalam satu transaksi TANPA menghapus item yang sudah terkunci (selesai).
+     *
+     * @return array{deleted_tasks: int, deleted_topics: int, deleted_stages: int, skipped_locked_count: int}
      */
-    public function undo(ImportBatch $batch): void
+    public function undo(ImportBatch $batch): array
     {
         if ($batch->status !== ImportBatch::STATUS_COMPLETED) {
             throw new RuntimeException('Import ini sudah diurungkan sebelumnya.');
         }
 
-        DB::transaction(function () use ($batch) {
-            Task::where('import_batch_id', $batch->id)->delete();
-            Topic::withTrashed()->where('import_batch_id', $batch->id)->forceDelete();
-            Stage::where('import_batch_id', $batch->id)->delete();
+        return DB::transaction(function () use ($batch): array {
+            $skippedLocked = 0;
 
-            // Jika tujuan dibuat khusus oleh batch ini dan tidak punya tahap lain, soft-delete tujuan tersebut
+            // 1. Hapus hanya sub-tugas dari batch ini yang BELUM terkunci
+            $lockedTasksCount = Task::where('import_batch_id', $batch->id)
+                ->where(fn ($q) => $q->where('status', Task::STATUS_SELESAI)->orWhere('is_done', true))
+                ->count();
+            $skippedLocked += $lockedTasksCount;
+
+            $deletedTasks = Task::where('import_batch_id', $batch->id)
+                ->where('status', '!=', Task::STATUS_SELESAI)
+                ->where('is_done', false)
+                ->delete();
+
+            // 2. Hapus hanya topik dari batch ini yang tidak memiliki sub-tugas terkunci
+            $deletedTopics = 0;
+            $batchTopics = Topic::withTrashed()
+                ->where('import_batch_id', $batch->id)
+                ->with(['tasks:id,topic_id,status,is_done'])
+                ->get();
+
+            foreach ($batchTopics as $topic) {
+                if ($topic->hasLockedItems()) {
+                    $skippedLocked++;
+                    continue;
+                }
+
+                $topic->forceDelete();
+                $deletedTopics++;
+            }
+
+            // 3. Hapus hanya tahap dari batch ini yang tidak punya topik tersisa / item terkunci
+            $deletedStages = 0;
+            $batchStages = Stage::where('import_batch_id', $batch->id)->get();
+
+            foreach ($batchStages as $stage) {
+                if ($stage->hasLockedItems() || $stage->topics()->exists()) {
+                    $skippedLocked++;
+                    continue;
+                }
+
+                $stage->delete();
+                $deletedStages++;
+            }
+
+            // 4. Jika tujuan dibuat khusus oleh batch ini dan tidak punya tahap tersisa, soft-delete tujuan itu
             if ($batch->created_new_goal && $batch->goal && $batch->goal->stages()->count() === 0) {
                 $batch->goal->delete();
             }
 
             $batch->update(['status' => ImportBatch::STATUS_UNDONE]);
+
+            return [
+                'deleted_tasks' => $deletedTasks,
+                'deleted_topics' => $deletedTopics,
+                'deleted_stages' => $deletedStages,
+                'skipped_locked_count' => $skippedLocked,
+            ];
         });
     }
 

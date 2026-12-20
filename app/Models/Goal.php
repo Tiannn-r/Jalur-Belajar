@@ -15,7 +15,6 @@ class Goal extends Model
     /** @use HasFactory<GoalFactory> */
     use HasFactory, SoftDeletes;
 
-    // Konstanta status tujuan agar konsisten di seluruh aplikasi
     public const STATUS_AKTIF = 'aktif';
     public const STATUS_DITUNDA = 'ditunda';
     public const STATUS_SELESAI = 'selesai';
@@ -49,35 +48,44 @@ class Goal extends Model
         ];
     }
 
-    /**
-     * Pengguna pemilik tujuan belajar ini.
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Daftar tahap pada tujuan ini, diurutkan sesuai posisi.
-     */
     public function stages(): HasMany
     {
         return $this->hasMany(Stage::class)->orderBy('position');
     }
 
-    /**
-     * Semua topik di bawah tujuan ini melalui tabel stages.
-     */
     public function topics(): HasManyThrough
     {
         return $this->hasManyThrough(Topic::class, Stage::class);
     }
 
-    /**
-     * Riwayat batch import yang terkait dengan tujuan ini.
-     */
+    public function studySessions(): HasMany
+    {
+        return $this->hasMany(StudySession::class);
+    }
+
+    public function dailyActivities(): HasMany
+    {
+        return $this->hasMany(DailyActivity::class);
+    }
+
     public function importBatches(): HasMany
     {
         return $this->hasMany(ImportBatch::class);
+    }
+
+    /**
+     * Cek apakah tujuan ini memuat minimal satu sub-tugas terkunci (selesai).
+     */
+    public function hasLockedItems(): bool
+    {
+        return Task::query()
+            ->where('status', Task::STATUS_SELESAI)
+            ->whereHas('topic.stage', fn ($q) => $q->where('goal_id', $this->id))
+            ->exists();
     }
 }

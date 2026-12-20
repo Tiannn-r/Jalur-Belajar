@@ -4,8 +4,10 @@ namespace Database\Seeders;
 
 use App\Models\Goal;
 use App\Models\Note;
+use App\Models\NotificationSetting;
 use App\Models\Resource;
 use App\Models\Stage;
+use App\Models\StudySession;
 use App\Models\Task;
 use App\Models\Topic;
 use App\Models\User;
@@ -14,8 +16,8 @@ use Illuminate\Database\Seeder;
 class DemoSeeder extends Seeder
 {
     /**
-     * Isi data contoh untuk keperluan demo dan pengembangan lokal.
-     * Memakai firstOrCreate agar aman bila seeder dijalankan lebih dari sekali.
+     * Isi data contoh setara MockData Paket A untuk demo dan pengembangan lokal.
+     * Memakai firstOrCreate / updateOrCreate agar aman bila dijalankan berulang kali.
      */
     public function run(): void
     {
@@ -24,7 +26,21 @@ class DemoSeeder extends Seeder
             [
                 'name' => 'Demo Pengguna',
                 'password' => 'password',
+                'timezone' => 'Asia/Jakarta',
                 'email_verified_at' => now(),
+                'terms_accepted_at' => now(),
+            ]
+        );
+
+        NotificationSetting::firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'push_enabled' => false,
+                'email_enabled' => true,
+                'daily_reminder_time' => '19:00',
+                'streak_risk_time' => '21:00',
+                'weekly_summary_email' => false,
+                'review_reminder_enabled' => false,
             ]
         );
 
@@ -38,7 +54,7 @@ class DemoSeeder extends Seeder
                 'motivation' => 'Ingin mampu membuat dan mengelola website sendiri dengan rapi.',
                 'start_level' => 'Pemula',
                 'target_level' => 'Menengah',
-                'start_date' => now()->subDays(7)->toDateString(),
+                'start_date' => now()->subDays(14)->toDateString(),
                 'target_date' => now()->addMonths(3)->toDateString(),
                 'priority' => 'tinggi',
                 'status' => Goal::STATUS_AKTIF,
@@ -73,7 +89,7 @@ class DemoSeeder extends Seeder
             ]
         );
 
-        Topic::firstOrCreate(
+        $topicTailwind = Topic::firstOrCreate(
             [
                 'stage_id' => $stage1->id,
                 'title' => 'Layout Responsif dengan Tailwind CSS',
@@ -117,7 +133,7 @@ class DemoSeeder extends Seeder
             ]
         );
 
-        Topic::firstOrCreate(
+        $topicRouting = Topic::firstOrCreate(
             [
                 'stage_id' => $stage2->id,
                 'title' => 'Routing, Controller, dan Validasi',
@@ -133,7 +149,7 @@ class DemoSeeder extends Seeder
             ]
         );
 
-        Topic::firstOrCreate(
+        $topicMigration = Topic::firstOrCreate(
             [
                 'stage_id' => $stage2->id,
                 'title' => 'Migration dan Relasi Eloquent',
@@ -149,7 +165,7 @@ class DemoSeeder extends Seeder
             ]
         );
 
-        Topic::firstOrCreate(
+        $topicBlade = Topic::firstOrCreate(
             [
                 'stage_id' => $stage2->id,
                 'title' => 'Blade Template dan Autentikasi Breeze',
@@ -165,40 +181,179 @@ class DemoSeeder extends Seeder
             ]
         );
 
-        // Contoh sub-tugas, sumber belajar, dan catatan agar seluruh tabel ikut terisi
-        Task::firstOrCreate(
+        // Pastikan topik selesai memiliki sub-tugas default terkunci
+        $taskHtml = Task::updateOrCreate(
+            ['topic_id' => $topicHtml->id, 'title' => $topicHtml->title],
+            [
+                'status' => Task::STATUS_SELESAI,
+                'is_done' => true,
+                'position' => 1,
+                'completed_at' => now()->subDays(3),
+            ]
+        );
+
+        $taskTailwind = Task::updateOrCreate(
+            ['topic_id' => $topicTailwind->id, 'title' => $topicTailwind->title],
+            [
+                'status' => Task::STATUS_SELESAI,
+                'is_done' => true,
+                'position' => 1,
+                'completed_at' => now()->subDay(),
+            ]
+        );
+
+        // Sub-tugas topik PHP: 1 selesai terkunci, 1 dijeda (autopause), 1 belum mulai
+        $taskPhpDone = Task::updateOrCreate(
             ['topic_id' => $topicPhp->id, 'title' => 'Latihan membuat class dan method sederhana'],
-            ['is_done' => true, 'position' => 1]
+            [
+                'status' => Task::STATUS_SELESAI,
+                'is_done' => true,
+                'position' => 1,
+                'completed_at' => now()->subDay(),
+            ]
+        );
+
+        $taskPhpPaused = Task::updateOrCreate(
+            ['topic_id' => $topicPhp->id, 'title' => 'Memahami namespace dan PSR-4 di Composer'],
+            [
+                'status' => Task::STATUS_DIJEDA,
+                'is_done' => false,
+                'position' => 2,
+                'completed_at' => null,
+            ]
         );
 
         Task::firstOrCreate(
-            ['topic_id' => $topicPhp->id, 'title' => 'Memahami namespace dan PSR-4 di Composer'],
-            ['is_done' => false, 'position' => 2]
+            ['topic_id' => $topicPhp->id, 'title' => 'Latihan interface dan dependency injection'],
+            [
+                'status' => Task::STATUS_BELUM,
+                'is_done' => false,
+                'position' => 3,
+                'completed_at' => null,
+            ]
         );
 
-        Resource::firstOrCreate(
+        // Sub-tugas default untuk topik Tahap 2 yang belum mulai
+        foreach ([$topicRouting, $topicMigration, $topicBlade] as $topic) {
+            Task::firstOrCreate(
+                ['topic_id' => $topic->id, 'title' => $topic->title],
+                [
+                    'status' => Task::STATUS_BELUM,
+                    'is_done' => false,
+                    'position' => 1,
+                ]
+            );
+        }
+
+        // Riwayat sesi untuk sub-tugas terkunci & sub-tugas dijeda (autopause)
+        $sessionDone1 = StudySession::firstOrCreate(
+            [
+                'user_id' => $user->id,
+                'task_id' => $taskPhpDone->id,
+                'status' => StudySession::STATUS_PAUSED,
+            ],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicPhp->id,
+                'previous_task_status' => Task::STATUS_BELUM,
+                'started_at' => now()->subDays(2)->setTime(19, 30),
+                'ended_at' => now()->subDays(2)->setTime(19, 50),
+                'last_heartbeat_at' => now()->subDays(2)->setTime(19, 50),
+                'paused_seconds' => 0,
+                'active_seconds' => 1200,
+                'is_auto_paused' => false,
+            ]
+        );
+
+        $sessionDone2 = StudySession::firstOrCreate(
+            [
+                'user_id' => $user->id,
+                'task_id' => $taskPhpDone->id,
+                'status' => StudySession::STATUS_COMPLETED,
+            ],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicPhp->id,
+                'previous_task_status' => Task::STATUS_DIJEDA,
+                'started_at' => now()->subDay()->setTime(20, 0),
+                'ended_at' => now()->subDay()->setTime(20, 30),
+                'last_heartbeat_at' => now()->subDay()->setTime(20, 30),
+                'paused_seconds' => 300,
+                'active_seconds' => 1500,
+                'is_auto_paused' => false,
+                'reflection' => 'Memahami encapsulation dan constructor property promotion di PHP 8.',
+            ]
+        );
+
+        $sessionPaused = StudySession::firstOrCreate(
+            [
+                'user_id' => $user->id,
+                'task_id' => $taskPhpPaused->id,
+                'status' => StudySession::STATUS_PAUSED,
+            ],
+            [
+                'goal_id' => $goal->id,
+                'topic_id' => $topicPhp->id,
+                'previous_task_status' => Task::STATUS_BELUM,
+                'started_at' => now()->subHours(3),
+                'ended_at' => now()->subHours(3)->addMinutes(18),
+                'last_heartbeat_at' => now()->subHours(3)->addMinutes(18),
+                'paused_seconds' => 0,
+                'active_seconds' => 1080,
+                'is_auto_paused' => true,
+            ]
+        );
+
+        // Sumber belajar & catatan yang terikat ke sub-tugas dan sesi
+        Resource::updateOrCreate(
             ['topic_id' => $topicHtml->id, 'title' => 'Dokumentasi HTML MDN'],
             [
+                'task_id' => $taskHtml->id,
                 'type' => 'link',
                 'url' => 'https://developer.mozilla.org/en-US/docs/Web/HTML',
                 'is_done' => true,
             ]
         );
 
-        Resource::firstOrCreate(
+        Resource::updateOrCreate(
             ['topic_id' => $topicPhp->id, 'title' => 'Dokumentasi Resmi PHP'],
             [
+                'task_id' => $taskPhpDone->id,
+                'study_session_id' => $sessionDone2->id,
                 'type' => 'link',
                 'url' => 'https://www.php.net/manual/en/',
                 'is_done' => false,
             ]
         );
 
-        Note::firstOrCreate(
-            ['topic_id' => $topicPhp->id],
+        Resource::firstOrCreate(
+            ['topic_id' => $topicPhp->id, 'title' => 'Spesifikasi PSR-4 Autoloader'],
             [
+                'task_id' => $taskPhpPaused->id,
+                'study_session_id' => $sessionPaused->id,
+                'type' => 'link',
+                'url' => 'https://www.php-fig.org/psr/psr-4/',
+                'is_done' => false,
+            ]
+        );
+
+        Note::updateOrCreate(
+            ['topic_id' => $topicPhp->id, 'task_id' => $taskPhpDone->id],
+            [
+                'study_session_id' => $sessionDone2->id,
                 'body' => 'Gunakan typed properties dan return type pada method agar kode PHP lebih mudah dibaca dan dicek.',
             ]
         );
+
+        Note::firstOrCreate(
+            ['topic_id' => $topicPhp->id, 'task_id' => $taskPhpPaused->id],
+            [
+                'study_session_id' => $sessionPaused->id,
+                'body' => 'Autoload PSR-4 memetakan prefix namespace langsung ke folder di composer.json.',
+            ]
+        );
+
+        // Pastikan aktivitas 90 hari, hari istirahat, dan lencana ikut terisi
+        (new Activity90DaysSeeder())->run($user, $goal);
     }
 }

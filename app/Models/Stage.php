@@ -28,17 +28,11 @@ class Stage extends Model
         ];
     }
 
-    /**
-     * Tujuan induk dari tahap ini.
-     */
     public function goal(): BelongsTo
     {
         return $this->belongsTo(Goal::class);
     }
 
-    /**
-     * Daftar topik di dalam tahap ini, diurutkan sesuai posisi.
-     */
     public function topics(): HasMany
     {
         return $this->hasMany(Topic::class)->orderBy('position');
@@ -47,5 +41,16 @@ class Stage extends Model
     public function importBatch(): BelongsTo
     {
         return $this->belongsTo(ImportBatch::class);
+    }
+
+    /**
+     * Tahap dianggap memuat item terkunci bila ada sub-tugas berstatus selesai di dalamnya.
+     */
+    public function hasLockedItems(): bool
+    {
+        return Task::query()
+            ->where('status', Task::STATUS_SELESAI)
+            ->whereHas('topic', fn ($q) => $q->where('stage_id', $this->id))
+            ->exists();
     }
 }

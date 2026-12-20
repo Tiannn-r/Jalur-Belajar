@@ -14,7 +14,6 @@ class Topic extends Model
     /** @use HasFactory<TopicFactory> */
     use HasFactory, SoftDeletes;
 
-    // Konstanta status topik agar konsisten saat filter dan hitung progres
     public const STATUS_BELUM_MULAI = 'belum mulai';
     public const STATUS_SEDANG = 'sedang';
     public const STATUS_SELESAI = 'selesai';
@@ -48,33 +47,26 @@ class Topic extends Model
         ];
     }
 
-    /**
-     * Tahap induk tempat topik ini berada.
-     */
     public function stage(): BelongsTo
     {
         return $this->belongsTo(Stage::class);
     }
 
-    /**
-     * Daftar sub-tugas (checklist) pada topik ini.
-     */
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class)->orderBy('position');
     }
 
-    /**
-     * Daftar sumber belajar pada topik ini.
-     */
+    public function studySessions(): HasMany
+    {
+        return $this->hasMany(StudySession::class);
+    }
+
     public function resources(): HasMany
     {
         return $this->hasMany(Resource::class);
     }
 
-    /**
-     * Daftar catatan pada topik ini.
-     */
     public function notes(): HasMany
     {
         return $this->hasMany(Note::class);
@@ -83,5 +75,17 @@ class Topic extends Model
     public function importBatch(): BelongsTo
     {
         return $this->belongsTo(ImportBatch::class);
+    }
+
+    /**
+     * Topik tidak bisa dihapus jika memuat minimal satu sub-tugas selesai (terkunci).
+     */
+    public function hasLockedItems(): bool
+    {
+        if ($this->relationLoaded('tasks')) {
+            return $this->tasks->contains(fn (Task $task) => $task->isLocked());
+        }
+
+        return $this->tasks()->where('status', Task::STATUS_SELESAI)->exists();
     }
 }

@@ -15,53 +15,65 @@ class StageController extends Controller
 {
     public function store(StoreStageRequest $request, Goal $goal): RedirectResponse
     {
+        Gate::authorize('update', $goal);
+
         $nextPosition = (int) $goal->stages()->max('position') + 1;
 
-        $goal->stages()->create([
+        Stage::create([
+            'goal_id' => $goal->id,
             'title' => $request->validated('title'),
             'description' => $request->validated('description'),
             'position' => $nextPosition,
         ]);
 
-        return redirect()
-            ->route('goals.show', $goal)
-            ->with('success', 'Tahap baru berhasil ditambahkan.');
+        return back()->with('success', 'Tahap berhasil ditambahkan.');
     }
 
     public function update(UpdateStageRequest $request, Stage $stage): RedirectResponse
     {
+        Gate::authorize('update', $stage);
+
         $stage->update($request->validated());
 
-        return redirect()
-            ->route('goals.show', $stage->goal_id)
-            ->with('success', 'Tahap berhasil diperbarui.');
+        return back()->with('success', 'Tahap berhasil diperbarui.');
     }
 
     public function destroy(Stage $stage): RedirectResponse
     {
-        Gate::authorize('delete', $stage);
+        $response = Gate::inspect('delete', $stage);
+        if ($response->denied()) {
+            return back()->with('error', $response->message() ?: 'Tahap tidak bisa dihapus.');
+        }
 
-        $goalId = $stage->goal_id;
         $stage->delete();
 
-        return redirect()
-            ->route('goals.show', $goalId)
-            ->with('success', 'Tahap berhasil dihapus.');
+        return back()->with('success', 'Tahap berhasil dihapus.');
     }
 
     public function reorder(ReorderStagesRequest $request, Goal $goal): RedirectResponse
     {
-        $stageIds = $request->validated('stage_ids');
+        Gate::authorize('update', $goal);
 
-        // Hanya perbarui tahap yang benar-benar milik tujuan ini
-        DB::transaction(function () use ($goal, $stageIds) {
-            foreach ($stageIds as $index => $stageId) {
-                $goal->stages()
-                    ->where('id', $stageId)
-                    ->update(['position' => $index + 1]);
+        $stageId = (int) $request->validated('stage_id');
+        $direction = (string) $request->validated('direction');
+
+        $stages = $goal->stages()->orderBy('position')->orderBy('id')->get()->values();
+        $index = $stages->search(fn (Stage $s) => $s->id === $stageId);
+
+        if ($index !== false) {
+            $targetIndex = $direction === 'up' ? $index - 1 : $index + 1;
+            if ($targetIndex >= 0 && $targetIndex < $stages->count()) {
+                DB::transaction(function () use ($stages, $index, $targetIndex): void {
+                    $ordered = $stages->all();
+                    [$ordered[$index], $ordered[$targetIndex]] = [$ordered[$targetIndex], $ordered[$index]];
+
+                    foreach ($ordered as $pos => $item) {
+                        $item->update(['position' => $pos + 1]);
+                    }
+                });
             }
-        });
+        }
 
-        return back()->with('success', 'Urutan tahap diperbarui.');
+        return back()->with('success', 'Urutan tahap berhasil diperbarui.');
     }
 }
