@@ -11,12 +11,8 @@
     <!-- Brand -->
     <div class="flex h-16 items-center justify-between border-b border-slate-100 px-5">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
-            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white">
-                JB
-            </span>
-            <span class="text-lg font-bold tracking-tight text-brand-700">
-                {{ config('app.name', 'JalurBelajar') }}
-            </span>
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white">JB</span>
+            <span class="text-lg font-bold tracking-tight text-brand-700">{{ config('app.name', 'JalurBelajar') }}</span>
         </a>
 
         <button type="button"
@@ -29,7 +25,7 @@
         </button>
     </div>
 
-    <!-- Menu Utama -->
+    <!-- Menu Utama Paket A -->
     <nav class="flex-1 space-y-1.5 overflow-y-auto px-3 py-5" aria-label="Navigasi utama">
         <x-sidebar-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
             <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
@@ -38,25 +34,32 @@
             <span>Dashboard</span>
         </x-sidebar-link>
 
-        <x-sidebar-link :href="route('learning.current')" :active="request()->routeIs('learning.*') || request()->routeIs('topics.*')">
-            <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-            </svg>
-            <span>Sedang Dipelajari</span>
-        </x-sidebar-link>
-
-        <x-sidebar-link :href="route('goals.index')" :active="request()->routeIs('goals.*') || request()->routeIs('import.*')">
+        <x-sidebar-link :href="route('goals.index')" :active="request()->routeIs('goals.*') || request()->routeIs('topics.*') || request()->routeIs('focus.*') || request()->routeIs('tasks.*')">
             <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
             </svg>
             <span>Roadmap</span>
         </x-sidebar-link>
 
-        <x-sidebar-link :href="route('notes.index')" :active="request()->routeIs('notes.*')">
+        <x-sidebar-link :href="route('streak.index')" :active="request()->routeIs('streak.*')">
             <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
             </svg>
-            <span>Catatan</span>
+            <span>Streak</span>
+        </x-sidebar-link>
+
+        <x-sidebar-link :href="route('import.index')" :active="request()->routeIs('import.*')">
+            <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            <span>Import</span>
+        </x-sidebar-link>
+
+        <x-sidebar-link :href="route('notifications.edit')" :active="request()->routeIs('notifications.*')">
+            <svg class="h-5 w-5 shrink-0 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+            </svg>
+            <span>Notifikasi</span>
         </x-sidebar-link>
 
         <x-sidebar-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">
@@ -81,13 +84,18 @@
                 </button>
             </form>
         @else
-            <a href="{{ route('login') }}" class="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
-                <span>Masuk</span>
+            <a href="{{ route('login') }}" class="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+                Masuk
             </a>
         @endauth
 
-        <a href="{{ route('terms') }}" class="flex min-h-[40px] items-center justify-center rounded-lg bg-slate-50 px-3 py-2 text-center text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
-            Syarat &amp; Privasi
-        </a>
+        <div class="grid grid-cols-2 gap-1.5 text-center text-[11px] font-medium text-slate-600">
+            <a href="{{ route('terms') }}" class="flex min-h-[36px] items-center justify-center rounded-lg bg-slate-50 px-2 hover:bg-slate-100 hover:text-slate-900">
+                Syarat
+            </a>
+            <a href="{{ route('privacy') }}" class="flex min-h-[36px] items-center justify-center rounded-lg bg-slate-50 px-2 hover:bg-slate-100 hover:text-slate-900">
+                Privasi
+            </a>
+        </div>
     </div>
 </aside>

@@ -7,10 +7,11 @@
         </a>
     </div>
 
-    <section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-8">
+    <section x-data="{ saving: false }" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-8">
         <h1 class="text-xl font-bold tracking-tight text-slate-900">Buat Tujuan</h1>
 
-        <form method="POST" action="{{ route('goals.store') }}" class="mt-6 space-y-6">
+        <form @submit.prevent="saving = true; setTimeout(() => { saving = false; $dispatch('mock-toast', { message: 'Tujuan disimpan (pratinjau UI Tahap 2).' }); }, 500)"
+              class="mt-6 space-y-6">
             @csrf
 
             @include('goals._form')
@@ -20,7 +21,9 @@
                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
                     Batal
                 </a>
-                <x-primary-button>Simpan</x-primary-button>
+                <x-primary-button ::disabled="saving">
+                    <span x-text="saving ? 'Menyimpan...' : 'Simpan'"></span>
+                </x-primary-button>
             </div>
         </form>
     </section>
