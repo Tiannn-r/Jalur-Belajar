@@ -113,4 +113,43 @@ class StudySessionFlowTest extends TestCase
         $fin2->assertJsonPath('streak_lit_now', false); // sudah menyala sebelumnya hari ini
         $this->assertSame(Topic::STATUS_SELESAI, $topic->fresh()->status);
     }
+
+    public function test_started_at_tetap_utuh_dan_lazy_autopause_bekerja_tanpa_cron(): void
+    {
+        $user = User::factory()->create(['timezone' => 'Asia/Jakarta']);
+        $goal = Goal::factory()->for($user)->create();
+        $stage = Stage::factory()->for($goal)->create();
+        $topic = Topic::factory()->for($stage)->create(['status' => Topic::STATUS_BELUM_MULAI]);
+        $task = Task::factory()->for($topic)->create(['status' => Task::STATUS_BELUM, 'position' => 1]);
+
+        $t0 = Carbon::create(2026, 12, 21, 10, 0, 0, 'Asia/Jakarta');
+        Carbon::setTestNow($t0);
+
+        $s1Id = $this->actingAs($user)->postJson("/tasks/{$task->id}/sessions/start")->assertOk()->json('session_id');
+        $initialStartedAt = StudySession::findOrFail($s1Id)->started_at->toDateTimeString();
+
+        // Setelah 1 menit -> Istirahat -> tunggu 20 detik -> heartbeat harus mempertahankan started_at & menghitung istirahat berjalan
+        Carbon::setTestNow($t0->copy()->addSeconds(60));
+        $this->actingAs($user)->postJson("/sessions/{$s1Id}/break")->assertOk();
+
+        Carbon::setTestNow($t0->copy()->addSeconds(80));
+        $hb = $this->actingAs($user)->postJson("/sessions/{$s1Id}/heartbeat")->assertOk();
+        $this->assertSame(60, $hb->json('computed_active_seconds'));
+        $this->assertSame(20, $hb->json('paused_seconds'));
+        $this->assertSame($initialStartedAt, StudySession::findOrFail($s1Id)->started_at->toDateTimeString());
+
+        // Simulasikan tab ditutup 15 jam tanpa cron sessions:autopause -> buka Mode Fokus lagi harus lazy auto-pause sesi lama & buat sesi baru 0 detik
+        Carbon::setTestNow($t0->copy()->addHours(15));
+        $s2Res = $this->actingAs($user)->postJson("/tasks/{$task->id}/sessions/start")->assertOk();
+        $s2Id = $s2Res->json('session_id');
+
+        $this->assertNotSame($s1Id, $s2Id);
+        $this->assertSame(0, $s2Res->json('computed_active_seconds'));
+
+        $oldSession = StudySession::findOrFail($s1Id);
+        $this->assertSame(StudySession::STATUS_PAUSED, $oldSession->status);
+        $this->assertTrue($oldSession->is_auto_paused);
+        $this->assertSame(60, $oldSession->active_seconds);
+        $this->assertSame(20, $oldSession->paused_seconds);
+    }
 }

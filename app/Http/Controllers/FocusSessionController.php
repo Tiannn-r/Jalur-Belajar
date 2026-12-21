@@ -106,7 +106,7 @@ class FocusSessionController extends Controller
                 'status' => $session->status,
                 'started_at' => $session->started_at?->timezone($tz)->toIso8601String(),
                 'paused_at' => $session->paused_at?->timezone($tz)->toIso8601String(),
-                'paused_seconds' => (int) $session->paused_seconds,
+                'paused_seconds' => $this->sessionService->computePausedSeconds($session),
                 'prior_active_seconds' => $priorActiveSeconds,
                 'server_now' => $now->toIso8601String(),
                 'computed_active_seconds' => $this->sessionService->computeActiveSeconds($session),
@@ -167,7 +167,7 @@ class FocusSessionController extends Controller
             'session_id' => $updated->id,
             'status' => $updated->status,
             'paused_at' => $updated->paused_at?->toIso8601String(),
-            'paused_seconds' => (int) $updated->paused_seconds,
+            'paused_seconds' => $this->sessionService->computePausedSeconds($updated),
             'computed_active_seconds' => $this->sessionService->computeActiveSeconds($updated),
         ]);
     }

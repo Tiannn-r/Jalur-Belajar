@@ -32,15 +32,32 @@ class StudySessionService
 
     /**
      * Cari sesi yang sedang berjalan (running / on_break) milik pengguna.
+     * Bila heartbeat sesi tersebut sudah terhenti melebihi ambang autopause (default 2 menit),
+     * otomatis dijeda secara lazy agar timer tidak melonjak di hosting tanpa cron 1 menit.
      */
     public function findActiveSession(User $user): ?StudySession
     {
-        return StudySession::query()
+        $active = StudySession::query()
             ->where('user_id', $user->id)
             ->whereIn('status', StudySession::ACTIVE_STATUSES)
-            ->with(['task', 'topic', 'goal'])
+            ->with(['user', 'task.topic', 'topic', 'goal'])
             ->latest('started_at')
             ->first();
+
+        if (! $active) {
+            return null;
+        }
+
+        $staleMinutes = max(1, (int) config('jalurbelajar.session.autopause_minutes', self::AUTOPAUSE_STALE_MINUTES));
+        $lastBeat = $active->last_heartbeat_at ?? $active->started_at;
+
+        if ($lastBeat && $lastBeat->lt(now()->subMinutes($staleMinutes))) {
+            $this->autoPauseSingleSession($active);
+
+            return null;
+        }
+
+        return $active;
     }
 
     /**
@@ -120,6 +137,18 @@ class StudySessionService
     }
 
     /**
+     * Hitung total detik istirahat berjalan termasuk jeda yang sedang aktif saat ini.
+     */
+    public function computePausedSeconds(StudySession $session, ?Carbon $referenceTime = null): int
+    {
+        if (! $session->isActive()) {
+            return (int) $session->paused_seconds;
+        }
+
+        return $this->finalizePausedSeconds($session, $referenceTime ?? now());
+    }
+
+    /**
      * Tekan tombol Istirahat: jeda timer dan catat waktu mulai istirahat di server.
      */
     public function break(StudySession $session): StudySession
@@ -133,7 +162,7 @@ class StudySessionService
         }
 
         $now = now();
-        $session->update([
+        $this->updateSessionPreservingStartedAt($session, [
             'status' => StudySession::STATUS_ON_BREAK,
             'paused_at' => $now,
             'last_heartbeat_at' => $now,
@@ -160,7 +189,7 @@ class StudySessionService
             ? max(0, (int) $session->paused_at->diffInSeconds($now, false))
             : 0;
 
-        $session->update([
+        $this->updateSessionPreservingStartedAt($session, [
             'status' => StudySession::STATUS_RUNNING,
             'paused_seconds' => (int) $session->paused_seconds + $extraBreak,
             'paused_at' => null,
@@ -182,13 +211,15 @@ class StudySessionService
         }
 
         $now = now();
-        $session->update(['last_heartbeat_at' => $now]);
+        $this->updateSessionPreservingStartedAt($session, [
+            'last_heartbeat_at' => $now,
+        ]);
 
         return [
             'session_id' => $session->id,
             'status' => $session->status,
             'computed_active_seconds' => $this->computeActiveSeconds($session, $now),
-            'paused_seconds' => (int) $session->paused_seconds,
+            'paused_seconds' => $this->computePausedSeconds($session, $now),
             'last_heartbeat_at' => $now->toIso8601String(),
             'server_now' => $now->toIso8601String(),
         ];
@@ -208,7 +239,7 @@ class StudySessionService
             $totalPaused = $this->finalizePausedSeconds($session, $now);
             $activeSeconds = $this->computeActiveSeconds($session, $now);
 
-            $session->update([
+            $this->updateSessionPreservingStartedAt($session, [
                 'status' => StudySession::STATUS_PAUSED,
                 'ended_at' => $now,
                 'last_heartbeat_at' => $now,
@@ -247,7 +278,7 @@ class StudySessionService
             Note::where('study_session_id', $session->id)->delete();
             Resource::where('study_session_id', $session->id)->delete();
 
-            $session->update([
+            $this->updateSessionPreservingStartedAt($session, [
                 'status' => StudySession::STATUS_DISCARDED,
                 'ended_at' => now(),
                 'paused_at' => null,
@@ -292,7 +323,7 @@ class StudySessionService
             $totalPaused = $this->finalizePausedSeconds($session, $now);
             $activeSeconds = $this->computeActiveSeconds($session, $now);
 
-            $session->update([
+            $this->updateSessionPreservingStartedAt($session, [
                 'status' => StudySession::STATUS_COMPLETED,
                 'ended_at' => $now,
                 'last_heartbeat_at' => $now,
@@ -359,7 +390,7 @@ class StudySessionService
         }
 
         $trimmed = $reflection !== null ? trim($reflection) : null;
-        $session->update([
+        $this->updateSessionPreservingStartedAt($session, [
             'reflection' => $trimmed === '' ? null : $trimmed,
         ]);
 
@@ -405,7 +436,7 @@ class StudySessionService
             Note::where('study_session_id', $latestPaused->id)->delete();
             Resource::where('study_session_id', $latestPaused->id)->delete();
 
-            $latestPaused->update([
+            $this->updateSessionPreservingStartedAt($latestPaused, [
                 'status' => StudySession::STATUS_DISCARDED,
                 'active_seconds' => 0,
             ]);
@@ -453,39 +484,72 @@ class StudySessionService
         $count = 0;
 
         foreach ($staleSessions as $session) {
-            DB::transaction(function () use ($session): void {
-                $effectiveEnd = $session->last_heartbeat_at ?? $session->started_at;
-                $totalPaused = $this->finalizePausedSeconds($session, $effectiveEnd);
-                $activeSeconds = $this->computeActiveSeconds($session, $effectiveEnd);
-
-                $session->update([
-                    'status' => StudySession::STATUS_PAUSED,
-                    'ended_at' => $effectiveEnd,
-                    'paused_at' => null,
-                    'paused_seconds' => $totalPaused,
-                    'active_seconds' => $activeSeconds,
-                    'is_auto_paused' => true,
-                ]);
-
-                if ($session->task && ! $session->task->isLocked()) {
-                    $session->task->update(['status' => Task::STATUS_DIJEDA]);
-                    if ($session->task->topic) {
-                        $this->topicTaskService->syncTopicCompletion($session->task->topic);
-                    }
-                }
-
-                if ($session->user) {
-                    $localDate = $effectiveEnd->copy()
-                        ->timezone($session->user->effectiveTimezone())
-                        ->toDateString();
-                    $this->activityRecorder->recalculateForDate($session->user, $session->goal_id, $localDate);
-                }
-            });
-
+            $this->autoPauseSingleSession($session);
             $count++;
         }
 
         return $count;
+    }
+
+    private function autoPauseSingleSession(StudySession $session): void
+    {
+        DB::transaction(function () use ($session): void {
+            $effectiveEnd = $session->last_heartbeat_at ?? $session->started_at;
+            $totalPaused = $this->finalizePausedSeconds($session, $effectiveEnd);
+            $activeSeconds = $this->computeActiveSeconds($session, $effectiveEnd);
+
+            $this->updateSessionPreservingStartedAt($session, [
+                'status' => StudySession::STATUS_PAUSED,
+                'ended_at' => $effectiveEnd,
+                'paused_at' => null,
+                'paused_seconds' => $totalPaused,
+                'active_seconds' => $activeSeconds,
+                'is_auto_paused' => true,
+            ]);
+
+            if ($session->task && ! $session->task->isLocked()) {
+                $session->task->update(['status' => Task::STATUS_DIJEDA]);
+                if ($session->task->topic) {
+                    $this->topicTaskService->syncTopicCompletion($session->task->topic);
+                }
+            }
+
+            if ($session->user) {
+                $localDate = $effectiveEnd->copy()
+                    ->timezone($session->user->effectiveTimezone())
+                    ->toDateString();
+                $this->activityRecorder->recalculateForDate($session->user, $session->goal_id, $localDate);
+            }
+        });
+    }
+
+    /**
+     * Selalu kirim `started_at` secara eksplisit di klausa SQL UPDATE agar kolom TIMESTAMP
+     * di MariaDB/MySQL yang sempat memiliki `ON UPDATE current_timestamp()` tidak pernah menimpa `started_at`.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function updateSessionPreservingStartedAt(StudySession $session, array $attributes): void
+    {
+        $startedAt = $session->getRawOriginal('started_at')
+            ?? $session->started_at?->format('Y-m-d H:i:s');
+
+        $payload = array_merge($attributes, [
+            'started_at' => $startedAt,
+            'updated_at' => now()->format('Y-m-d H:i:s'),
+        ]);
+
+        foreach ($payload as $key => $value) {
+            if ($value instanceof \DateTimeInterface) {
+                $payload[$key] = $value->format('Y-m-d H:i:s');
+            } elseif (is_bool($value)) {
+                $payload[$key] = $value ? 1 : 0;
+            }
+        }
+
+        DB::table('study_sessions')
+            ->where('id', $session->id)
+            ->update($payload);
     }
 
     private function finalizePausedSeconds(StudySession $session, Carbon $endTime): int
