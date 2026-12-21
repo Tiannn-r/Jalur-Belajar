@@ -6,6 +6,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="theme-color" content="#B84A45">
         <link rel="manifest" href="/manifest.webmanifest">
+        <x-favicon-links />
 
         <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name', 'JalurBelajar') }}</title>
 
@@ -48,7 +49,7 @@
                         </button>
 
                         <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-bold text-slate-900 lg:hidden">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white">JB</span>
+                            <img src="{{ asset('images/logo-jb-mark.png') }}" alt="" class="h-8 w-8 shrink-0 object-contain" aria-hidden="true">
                             <span class="text-base tracking-tight">{{ config('app.name', 'JalurBelajar') }}</span>
                         </a>
                     </div>

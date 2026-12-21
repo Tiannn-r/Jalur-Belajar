@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <x-favicon-links />
         <title>Syarat &amp; Privasi — {{ config('app.name', 'JalurBelajar') }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -16,7 +17,10 @@
                 <a href="{{ auth()->check() ? route('dashboard') : url('/') }}" class="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900">
                     Kembali
                 </a>
-                <span class="text-sm font-bold text-brand-700">{{ config('app.name', 'JalurBelajar') }}</span>
+                <span class="inline-flex items-center gap-2 text-sm font-bold text-brand-700">
+                    <img src="{{ asset('images/logo-jb-mark.png') }}" alt="" class="h-6 w-6 object-contain" aria-hidden="true">
+                    <span>{{ config('app.name', 'JalurBelajar') }}</span>
+                </span>
             </div>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 space-y-5">

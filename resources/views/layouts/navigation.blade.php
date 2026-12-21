@@ -11,7 +11,7 @@
     <!-- Brand -->
     <div class="flex h-16 items-center justify-between border-b border-slate-100 px-5">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
-            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white">JB</span>
+            <img src="{{ asset('images/logo-jb-mark.png') }}" alt="" class="h-8 w-8 shrink-0 object-contain" aria-hidden="true">
             <span class="text-lg font-bold tracking-tight text-brand-700">{{ config('app.name', 'JalurBelajar') }}</span>
         </a>
 

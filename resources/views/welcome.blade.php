@@ -3,6 +3,9 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#B84A45">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <x-favicon-links />
         <title>{{ config('app.name', 'JalurBelajar') }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -13,9 +16,9 @@
     <body class="font-sans antialiased bg-[var(--surface-canvas)] text-slate-900">
         <main class="min-h-screen flex flex-col justify-center items-center px-4 py-12">
             <div class="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl shadow-sm p-7 sm:p-10 text-center">
-                <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-white font-bold text-lg">
-                    JB
-                </div>
+                <img src="{{ asset('images/logo-jb-full.png') }}"
+                     alt="{{ config('app.name', 'JalurBelajar') }}"
+                     class="mx-auto h-24 w-auto object-contain">
 
                 {{-- Headline 5 kata sesuai batas Concise UI (maks 4-6 kata) --}}
                 <h1 class="mt-5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">

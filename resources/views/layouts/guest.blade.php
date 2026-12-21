@@ -4,6 +4,9 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="theme-color" content="#B84A45">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <x-favicon-links />
 
         <title>{{ config('app.name', 'JalurBelajar') }}</title>
 
@@ -14,11 +17,10 @@
     </head>
     <body class="font-sans text-slate-900 antialiased bg-[var(--surface-canvas)]">
         <div class="min-h-screen flex flex-col justify-center items-center px-4 py-8">
-            <a href="/" class="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-brand-700">
-                <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white text-sm font-bold">
-                    JB
-                </span>
-                <span>{{ config('app.name', 'JalurBelajar') }}</span>
+            <a href="/" class="inline-flex items-center justify-center" aria-label="{{ config('app.name', 'JalurBelajar') }}">
+                <img src="{{ asset('images/logo-jb-full.png') }}"
+                     alt="{{ config('app.name', 'JalurBelajar') }}"
+                     class="h-20 w-auto object-contain">
             </a>
 
             <div class="w-full sm:max-w-md mt-6 px-6 py-6 bg-white border border-slate-200/90 shadow-sm rounded-2xl">
