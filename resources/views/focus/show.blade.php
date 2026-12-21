@@ -38,7 +38,9 @@
             cardModalOpen: false,
             cardQuestion: '',
             cardAnswer: '',
+            cardNoteId: null,
             cardSaving: false,
+            heartbeatIntervalMs: {{ max(5, (int) config('jalurbelajar.session.heartbeat_interval_seconds', 30)) * 1000 }},
 
             tickInterval: null,
             heartbeatInterval: null,
@@ -74,8 +76,8 @@
                     }
                 }, 1000);
 
-                // Heartbeat nyata ke server tiap 30 detik (menjaga sesi dari autopause > 2 menit)
-                this.heartbeatInterval = setInterval(() => this.sendHeartbeat(), 30000);
+                // Heartbeat nyata ke server sesuai config/jalurbelajar.php (default 30 detik)
+                this.heartbeatInterval = setInterval(() => this.sendHeartbeat(), this.heartbeatIntervalMs);
 
                 // Peringatan bawaan browser saat tutup tab / muat ulang
                 window.addEventListener('beforeunload', this.handleBeforeUnload);
@@ -285,6 +287,13 @@
                 }
             },
 
+            openCardFromNote(note) {
+                this.cardNoteId = note.id;
+                this.cardQuestion = '';
+                this.cardAnswer = note.body || '';
+                this.cardModalOpen = true;
+            },
+
             async saveFlashcard() {
                 if (!this.cardQuestion.trim() || !this.cardAnswer.trim() || this.cardSaving) return;
                 this.cardSaving = true;
@@ -295,9 +304,11 @@
                         goal_id: {{ (int) $task['goal']['id'] }},
                         topic_id: {{ (int) $task['topic']['id'] }},
                         task_id: {{ (int) $task['id'] }},
+                        note_id: this.cardNoteId,
                     });
                     this.cardQuestion = '';
                     this.cardAnswer = '';
+                    this.cardNoteId = null;
                     this.cardModalOpen = false;
                     this.$dispatch('app-toast', { message: 'Kartu ulasan berhasil dibuat.' });
                 } catch (e) {
@@ -316,7 +327,7 @@
             </a>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button"
-                        @click="cardModalOpen = true"
+                        @click="cardNoteId = null; cardQuestion = ''; cardAnswer = ''; cardModalOpen = true"
                         class="inline-flex min-h-[40px] items-center rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
                     Buat Kartu
                 </button>
@@ -519,14 +530,21 @@
                     <template x-for="note in notes" :key="note.id">
                         <article class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
                             <p class="whitespace-pre-line text-sm text-slate-800" x-text="note.body"></p>
-                            <div class="mt-1.5 flex items-center justify-between text-xs font-medium text-slate-600">
+                            <div class="mt-1.5 flex items-center justify-between gap-2 text-xs font-medium text-slate-600">
                                 <span x-text="note.created_at_human"></span>
-                                <button type="button"
-                                        x-show="!isFinished"
-                                        @click="deleteNote(note.id)"
-                                        class="font-semibold text-rose-700 hover:underline">
-                                    Hapus
-                                </button>
+                                <div class="flex items-center gap-3">
+                                    <button type="button"
+                                            @click="openCardFromNote(note)"
+                                            class="font-semibold text-brand-700 hover:underline">
+                                        Buat Kartu
+                                    </button>
+                                    <button type="button"
+                                            x-show="!isFinished"
+                                            @click="deleteNote(note.id)"
+                                            class="font-semibold text-rose-700 hover:underline">
+                                        Hapus
+                                    </button>
+                                </div>
                             </div>
                         </article>
                     </template>

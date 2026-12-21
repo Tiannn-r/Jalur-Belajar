@@ -15,6 +15,14 @@ class RestDayService
     public const WEEKLY_LIMIT = 2;
 
     /**
+     * Ambil kuota mingguan hari istirahat dari config/jalurbelajar.php.
+     */
+    public function weeklyLimit(): int
+    {
+        return max(0, (int) config('jalurbelajar.rest_days.weekly_limit', self::WEEKLY_LIMIT));
+    }
+
+    /**
      * Tandai hari ini atau tanggal mendatang sebagai hari istirahat.
      */
     public function schedule(User $user, string $dateString): RestDay
@@ -50,8 +58,9 @@ class RestDayService
             ->whereDate('rest_date', '<=', $weekEnd)
             ->count();
 
-        if ($usedInWeek >= self::WEEKLY_LIMIT) {
-            throw new DomainException('Kuota hari istirahat untuk minggu tersebut sudah habis (maksimal 2 hari per minggu).');
+        $limit = $this->weeklyLimit();
+        if ($usedInWeek >= $limit) {
+            throw new DomainException("Kuota hari istirahat untuk minggu tersebut sudah habis (maksimal {$limit} hari per minggu).");
         }
 
         if ($existing) {
@@ -148,10 +157,12 @@ class RestDayService
             ->values()
             ->all();
 
+        $limit = $this->weeklyLimit();
+
         return [
-            'weekly_limit' => self::WEEKLY_LIMIT,
+            'weekly_limit' => $limit,
             'used_this_week' => $usedThisWeek,
-            'remaining_this_week' => max(0, self::WEEKLY_LIMIT - $usedThisWeek),
+            'remaining_this_week' => max(0, $limit - $usedThisWeek),
             'is_rest_day_today' => $todayRest !== null,
             'today_rest_day_id' => $todayRest?->id,
             'upcoming' => $upcoming,

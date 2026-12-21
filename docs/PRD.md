@@ -44,7 +44,7 @@ Tujuan proyek:
 - Halaman Roadmap tujuan (tahap & topik, tombol `Buka` pada topik) dan Detail Topik (hanya daftar sub-tugas dengan tombol `Mulai`, `Lanjutkan` + `History`, atau status `Selesai` terkunci permanen).
 - Mode Fokus (timer server-side, `Istirahat`/`Lanjut`, `Selesai` + refleksi opsional + ringkasan + animasi streak, form Sumber belajar & Catatan per sub-tugas/sesi, modal keluar 3 pilihan, `beforeunload`, heartbeat 30 detik, autopause > 2 menit + opsi `Buang progres`, hanya 1 sesi berjalan per akun).
 - Streak global per akun (pergantian hari 00:00 zona waktu user, rekor, kalender 12 minggu), Pet SVG/CSS 5 tahap & 4 suasana, Hari Istirahat (maks 2/minggu), dan 8 Lencana streak permanen.
-- Pengingat wajib via Web Push & PWA (`manifest.webmanifest`, `sw.js`, `minishlink/web-push`, VAPID) + email cadangan + pengaturan jam pengingat harian (default 19:00) & streak terancam (default 21:00) + anti-ganda.
+- Pengingat wajib via Web Push & PWA (`manifest.webmanifest`, `sw.js`, `minishlink/web-push`, VAPID) + email cadangan; seluruh pengaturan pengguna (profil, zona waktu, saklar notifikasi ON/OFF, jam pengingat harian default 19:00 & streak terancam default 21:00, email cadangan & ringkasan mingguan, kata sandi, hapus akun) berada di **satu halaman Pengaturan** tanpa submenu; seluruh nilai sistem dipusatkan di `config/jalurbelajar.php` dan `.env` (tanpa halaman admin).
 - Import roadmap 4 langkah (Markdown/teks tempel, CSV, JSON) dengan pratinjau, transaksi tunggal, dan `Urungkan import` (tidak menghapus item terkunci).
 - Halaman Syarat & Ketentuan, Kebijakan Privasi, dan halaman error 403/404/500.
 

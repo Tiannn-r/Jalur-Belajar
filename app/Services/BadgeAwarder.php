@@ -15,13 +15,32 @@ class BadgeAwarder
     public const THRESHOLDS = [3, 7, 14, 30, 60, 100, 200, 365];
 
     /**
+     * Ambil daftar ambang lencana streak dari config/jalurbelajar.php.
+     *
+     * @return array<int, int>
+     */
+    public function thresholds(): array
+    {
+        $configured = config('jalurbelajar.badges.thresholds', self::THRESHOLDS);
+        if (! is_array($configured) || $configured === []) {
+            return self::THRESHOLDS;
+        }
+
+        $days = array_values(array_unique(array_map('intval', $configured)));
+        sort($days);
+
+        return $days;
+    }
+
+    /**
      * Evaluasi dan berikan lencana baru jika streak mencapai ambang batas.
      *
      * @return array<int, array{code: string, label: string, threshold_days: int}>
      */
     public function awardForStreak(User $user, int $currentStreak): array
     {
-        if ($currentStreak < self::THRESHOLDS[0]) {
+        $thresholds = $this->thresholds();
+        if ($currentStreak < $thresholds[0]) {
             return [];
         }
 
@@ -29,7 +48,7 @@ class BadgeAwarder
         $existingMap = array_fill_keys($existingCodes, true);
         $newlyAwarded = [];
 
-        foreach (self::THRESHOLDS as $days) {
+        foreach ($thresholds as $days) {
             if ($currentStreak < $days) {
                 break;
             }
@@ -73,7 +92,7 @@ class BadgeAwarder
         $tz = $user->effectiveTimezone();
 
         $result = [];
-        foreach (self::THRESHOLDS as $days) {
+        foreach ($this->thresholds() as $days) {
             $code = "streak_{$days}";
             /** @var UserBadge|null $badge */
             $badge = $owned->get($code);

@@ -434,7 +434,9 @@ class StudySessionService
      */
     public function autoPauseStaleSessions(): int
     {
-        $cutoff = now()->subMinutes(self::AUTOPAUSE_STALE_MINUTES);
+        // Ambil ambang menit autopause dari config/jalurbelajar.php (default 2 menit)
+        $staleMinutes = max(1, (int) config('jalurbelajar.session.autopause_minutes', self::AUTOPAUSE_STALE_MINUTES));
+        $cutoff = now()->subMinutes($staleMinutes);
 
         $staleSessions = StudySession::query()
             ->whereIn('status', StudySession::ACTIVE_STATUSES)

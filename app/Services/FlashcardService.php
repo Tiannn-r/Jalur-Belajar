@@ -17,6 +17,20 @@ class FlashcardService
     /** @var array<int, int> */
     public const INTERVALS = [1, 3, 7, 14, 30];
 
+    /**
+     * Ambil daftar interval jadwal ulang kartu dari config/jalurbelajar.php.
+     *
+     * @return array<int, int>
+     */
+    public function intervals(): array
+    {
+        $configured = config('jalurbelajar.flashcards.intervals', self::INTERVALS);
+
+        return is_array($configured) && $configured !== []
+            ? array_values(array_map('intval', $configured))
+            : self::INTERVALS;
+    }
+
     public const RATING_LUPA = 'lupa';
     public const RATING_SULIT = 'sulit';
     public const RATING_BAIK = 'baik';
@@ -65,19 +79,20 @@ class FlashcardService
      */
     public function nextIntervalDays(int $currentInterval, string $rating, int $reviewsCount = 0): int
     {
-        $currentIndex = array_search($currentInterval, self::INTERVALS, true);
+        $intervals = $this->intervals();
+        $currentIndex = array_search($currentInterval, $intervals, true);
         if ($currentIndex === false) {
             $currentIndex = 0;
         }
-        $maxIndex = count(self::INTERVALS) - 1;
+        $maxIndex = count($intervals) - 1;
 
         return match ($rating) {
-            self::RATING_LUPA => self::INTERVALS[0],
-            self::RATING_SULIT => self::INTERVALS[$currentIndex],
+            self::RATING_LUPA => $intervals[0],
+            self::RATING_SULIT => $intervals[$currentIndex],
             self::RATING_BAIK => $reviewsCount === 0
-                ? self::INTERVALS[min(1, $maxIndex)]
-                : self::INTERVALS[min($currentIndex + 1, $maxIndex)],
-            self::RATING_MUDAH => self::INTERVALS[min($currentIndex + 2, $maxIndex)],
+                ? $intervals[min(1, $maxIndex)]
+                : $intervals[min($currentIndex + 1, $maxIndex)],
+            self::RATING_MUDAH => $intervals[min($currentIndex + 2, $maxIndex)],
             default => throw new InvalidArgumentException("Penilaian ulasan tidak valid: {$rating}"),
         };
     }

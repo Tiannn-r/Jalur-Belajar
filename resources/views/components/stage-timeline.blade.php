@@ -9,6 +9,9 @@
                 {{ $iteration }}
             </span>
             <h2 class="text-base font-bold text-slate-900">{{ $stage['title'] }}</h2>
+            @if (! empty($stage['is_completed']))
+                <x-status-badge status="selesai" />
+            @endif
             @if (! empty($stage['has_locked_items']))
                 <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Terkunci</span>
             @endif

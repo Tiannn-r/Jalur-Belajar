@@ -139,7 +139,7 @@ class ReminderService
         $pushResult = $this->webPushSender->send($subscriptions, [
             'title' => 'Notifikasi Uji JalurBelajar',
             'body' => 'Mantap! Perangkat ini siap menerima pengingat belajar dan peringatan streak.',
-            'url' => url('/settings/notifications'),
+            'url' => url('/profile#notifikasi'),
             'tag' => 'jalurbelajar-test',
         ]);
 
@@ -149,7 +149,7 @@ class ReminderService
                 Mail::to($user->email)->send(new StudyReminderMail(
                     reminderTitle: 'Notifikasi Uji JalurBelajar',
                     reminderBody: 'Ini adalah email uji dari pengaturan notifikasi JalurBelajar. Email cadanganmu aktif.',
-                    actionUrl: url('/settings/notifications'),
+                    actionUrl: url('/profile#notifikasi'),
                     userName: $user->name,
                 ));
                 $emailSent = true;

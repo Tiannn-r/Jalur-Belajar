@@ -20,8 +20,7 @@
   - `Roadmap` (`/goals`) → Detail Tujuan (`/goals/{goal}`) → Detail Topik (`/topics/{topic}`) → Mode Fokus (`/tasks/{task}/focus`) & History (`/tasks/{task}/history`)
   - `Streak` (`/streak`) — pet, kalender 12 minggu, hari istirahat, lencana
   - `Import` (`/import` → `/import/preview`)
-  - `Notifikasi` (`/settings/notifications`)
-  - `Pengaturan` (`/profile`) — profil, zona waktu, sandi, hapus akun
+  - `Pengaturan` (`/profile`) — **satu halaman terpadu tanpa submenu** berisi Profil & Zona Waktu, Notifikasi Web Push (saklar ON/OFF + petunjuk bila diblokir + uji notifikasi + panduan iPhone) & Jadwal Pengingat + Email Cadangan & Ringkasan Mingguan (`/settings/notifications` dialihkan ke `/profile#notifikasi`), Kata Sandi, dan Hapus Akun.
 - **Paket B (ditambahkan ke sidebar setelah Paket A disetujui):**
   - `Target` (`/targets`)
   - `Ringkasan` (`/summary`)
@@ -749,3 +748,7 @@ Sebelum masuk ke **Tahap 2 (Frontend Develop — Paket A)**, berikut asumsi yang
 - `streak.index`: menambahkan field `rest_day.today_date` (format `Y-m-d`) untuk atribut `min` input tanggal dan `calendar_weeks[*][*].label` (tanggal terformat Indonesia) untuk tooltip kalender.
 - `focus.show`: menambahkan `will_light_streak_today`, `streak_current`, dan `streak_longest` agar tampilan awal selaras dengan payload respons `POST /sessions/{session}/finish`.
 - `tasks.history`: menambahkan `task.is_locked` dan `task.goal_id` untuk badge status terkunci dan tautan navigasi.
+- **Pembaruan Audit (21 Des 2026):**
+  - Seluruh pengaturan pengguna disatukan ke satu halaman `/profile` tanpa submenu; `GET /settings/notifications` dialihkan (`302`) ke `/profile#notifikasi`.
+  - Nilai batas & default sistem dipusatkan ke `config/jalurbelajar.php` (`session`, `rest_days`, `badges`, `reminders`, `import`, `flashcards`).
+  - Pembuatan kartu ulasan (`POST /flashcards`) dapat dipicu langsung dari setiap catatan di Mode Fokus maupun History dengan `note_id`.

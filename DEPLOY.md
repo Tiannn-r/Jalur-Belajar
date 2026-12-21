@@ -132,6 +132,7 @@ Agar file `.env` dan kode sumber tidak bisa diakses langsung dari browser, letak
    VAPID_PRIVATE_KEY=
    VAPID_SUBJECT=mailto:admin@domain-anda.com
    ```
+   > **Catatan Nilai Sistem:** Batas aplikasi seperti kuota hari istirahat (`2`/minggu), ambang lencana, jam pengingat default (`19:00`/`21:00`), batas import, dan interval heartbeat (`30` dtk) / autopause (`2` mnt) diatur di `config/jalurbelajar.php` dan dapat di-override lewat `.env` tanpa halaman admin.
    > **Penting:** Browser mewajibkan **HTTPS (`https://`)** agar Web Push Notification dan PWA berfungsi di laptop maupun HP.
 
 2. **Cara Membuat Pasangan Kunci VAPID** (jalankan di **Terminal** cPanel atau di laptop lokal Anda):

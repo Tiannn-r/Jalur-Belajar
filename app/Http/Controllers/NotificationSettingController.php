@@ -8,7 +8,6 @@ use App\Services\ReminderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class NotificationSettingController extends Controller
 {
@@ -16,35 +15,13 @@ class NotificationSettingController extends Controller
         private readonly ReminderService $reminderService,
     ) {}
 
-    public function edit(Request $request): View
+    /**
+     * Seluruh pengaturan kini berada di satu halaman Pengaturan (/profile#notifikasi).
+     * Rute lama tetap dipertahankan sebagai pengalihan aman.
+     */
+    public function edit(): RedirectResponse
     {
-        $user = $request->user();
-
-        $setting = NotificationSetting::firstOrCreate(
-            ['user_id' => $user->id],
-            [
-                'push_enabled' => false,
-                'email_enabled' => true,
-                'daily_reminder_time' => '19:00',
-                'streak_risk_time' => '21:00',
-                'weekly_summary_email' => false,
-                'review_reminder_enabled' => false,
-            ]
-        );
-
-        return view('notifications.edit', [
-            'settings' => [
-                'push_enabled' => (bool) $setting->push_enabled,
-                'email_enabled' => (bool) $setting->email_enabled,
-                'daily_reminder_time' => $setting->daily_reminder_time,
-                'streak_risk_time' => $setting->streak_risk_time,
-                'weekly_summary_email' => (bool) $setting->weekly_summary_email,
-                'review_reminder_enabled' => (bool) $setting->review_reminder_enabled,
-            ],
-            'vapid_public_key' => (string) config('services.webpush.public_key', ''),
-            'subscriptions_count' => $user->pushSubscriptions()->count(),
-            'timezone' => $user->effectiveTimezone(),
-        ]);
+        return redirect(route('profile.edit').'#notifikasi');
     }
 
     public function update(UpdateNotificationSettingRequest $request): RedirectResponse
@@ -64,7 +41,8 @@ class NotificationSettingController extends Controller
             ]
         );
 
-        return back()->with('success', 'Pengaturan notifikasi berhasil disimpan.');
+        return redirect(route('profile.edit').'#notifikasi')
+            ->with('success', 'Pengaturan notifikasi dan jadwal pengingat berhasil disimpan.');
     }
 
     public function test(Request $request): JsonResponse|RedirectResponse
@@ -84,6 +62,6 @@ class NotificationSettingController extends Controller
             ]);
         }
 
-        return back()->with('success', $message);
+        return redirect(route('profile.edit').'#notifikasi')->with('success', $message);
     }
 }

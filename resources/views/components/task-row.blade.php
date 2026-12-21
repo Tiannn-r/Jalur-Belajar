@@ -28,7 +28,11 @@
                 <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-700 tabular-nums">
                     <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">{{ $formatMinutes($s['total_active_seconds']) }}</span>
                     <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">{{ $s['sessions_count'] }} sesi</span>
-                    <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">{{ $s['first_started_at'] }} – {{ $s['completed_at'] }}</span>
+                    @if (! empty($s['first_started_at']) || ! empty($s['completed_at']))
+                        <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                            {{ $s['first_started_at'] && $s['completed_at'] && $s['first_started_at'] !== $s['completed_at'] ? $s['first_started_at'].' – '.$s['completed_at'] : ($s['completed_at'] ?? $s['first_started_at']) }}
+                        </span>
+                    @endif
                     <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">{{ $s['notes_count'] }} catatan</span>
                     <span class="rounded-lg bg-white px-2.5 py-1 ring-1 ring-slate-200">{{ $s['resources_count'] }} sumber</span>
                 </div>

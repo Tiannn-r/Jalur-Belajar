@@ -5,7 +5,53 @@
         $formatMinutes = fn (int $seconds): string => max(0, (int) round($seconds / 60)) . ' mnt';
     @endphp
 
-    <div class="space-y-6">
+    <div x-data="{
+            cardOpen: false,
+            cardNoteId: null,
+            cardQuestion: '',
+            cardAnswer: '',
+            cardSaving: false,
+            cardError: '',
+            openFromNote(id, body) {
+                this.cardNoteId = id;
+                this.cardQuestion = '';
+                this.cardAnswer = body;
+                this.cardError = '';
+                this.cardOpen = true;
+            },
+            async saveCard() {
+                if (!this.cardQuestion.trim() || !this.cardAnswer.trim() || this.cardSaving) return;
+                this.cardSaving = true;
+                this.cardError = '';
+                try {
+                    const res = await fetch('/flashcards', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '',
+                        },
+                        body: JSON.stringify({
+                            question: this.cardQuestion.trim(),
+                            answer: this.cardAnswer.trim(),
+                            goal_id: {{ (int) ($task['goal_id'] ?? 0) ?: 'null' }},
+                            topic_id: {{ (int) $task['topic_id'] }},
+                            task_id: {{ (int) $task['id'] }},
+                            note_id: this.cardNoteId,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Gagal membuat kartu ulasan.');
+                    this.cardOpen = false;
+                    this.$dispatch('app-toast', { message: 'Kartu ulasan berhasil dibuat dari catatan.' });
+                } catch (e) {
+                    this.cardError = e.message;
+                } finally {
+                    this.cardSaving = false;
+                }
+            }
+        }"
+         class="space-y-6">
         <a href="{{ route('topics.show', $task['topic_id']) }}" class="inline-flex min-h-[44px] items-center text-sm font-semibold text-slate-700 hover:text-slate-900">
             Kembali ke Topik
         </a>
@@ -38,7 +84,7 @@
                 <div class="rounded-xl bg-slate-50 p-3.5">
                     <p class="text-xs font-medium text-slate-600">Rentang tanggal</p>
                     <p class="mt-1 text-sm font-bold text-slate-900">
-                        {{ $task['first_started_at'] ?? '-' }}{{ $task['completed_at'] ? ' – '.$task['completed_at'] : '' }}
+                        {{ $task['first_started_at'] ?? '-' }}{{ $task['completed_at'] && $task['completed_at'] !== $task['first_started_at'] ? ' – '.$task['completed_at'] : '' }}
                     </p>
                 </div>
             </div>
@@ -53,7 +99,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 tabular-nums">
                         <div>
                             <p class="text-sm font-bold text-slate-900">{{ $session['date'] }}</p>
-                            <p class="text-xs font-medium text-slate-600">{{ $session['started_time'] }} – {{ $session['ended_time'] }} WIB</p>
+                            <p class="text-xs font-medium text-slate-600">{{ $session['started_time'] }} – {{ $session['ended_time'] }}</p>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -76,7 +122,14 @@
                         <div class="space-y-1.5">
                             <p class="text-xs font-semibold text-slate-700">Catatan</p>
                             @foreach ($session['notes'] as $note)
-                                <p class="rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800">{{ $note['body'] }}</p>
+                                <div class="flex flex-col gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 sm:flex-row sm:items-start sm:justify-between">
+                                    <p class="whitespace-pre-line text-sm text-slate-800">{{ $note['body'] }}</p>
+                                    <button type="button"
+                                            @click="openFromNote({{ (int) $note['id'] }}, @js($note['body']))"
+                                            class="shrink-0 text-left text-xs font-semibold text-brand-700 hover:underline">
+                                        Buat Kartu
+                                    </button>
+                                </div>
                             @endforeach
                         </div>
                     @endif
@@ -87,9 +140,13 @@
                             <ul class="space-y-1">
                                 @foreach ($session['resources'] as $res)
                                     <li class="text-sm">
-                                        <a href="{{ $res['url'] }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-700 hover:underline">
-                                            {{ $res['title'] }}
-                                        </a>
+                                        @if (! empty($res['url']))
+                                            <a href="{{ $res['url'] }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-700 hover:underline">
+                                                {{ $res['title'] }}
+                                            </a>
+                                        @else
+                                            <span class="font-semibold text-slate-800">{{ $res['title'] }}</span>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ul>
@@ -100,5 +157,37 @@
                 <x-empty-state title="Belum ada riwayat sesi" description="Riwayat belajar akan tercatat otomatis setelah Anda menekan Mulai." />
             @endforelse
         </section>
+
+        <!-- Modal Buat Kartu Ulasan dari Catatan -->
+        <div x-show="cardOpen"
+             x-transition.opacity
+             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+             style="display: none;"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="history-card-title">
+            <div @click.away="cardOpen = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <h3 id="history-card-title" class="text-lg font-bold text-slate-900">Buat Kartu Ulasan dari Catatan</h3>
+                <p x-show="cardError" x-text="cardError" class="mt-2 text-xs font-medium text-rose-700" style="display: none;"></p>
+                <form @submit.prevent="saveCard()" class="mt-4 space-y-4">
+                    <div>
+                        <label for="hist-card-q" class="block text-sm font-semibold text-slate-800">Pertanyaan</label>
+                        <textarea id="hist-card-q" rows="2" required x-model="cardQuestion"
+                                  class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600"></textarea>
+                    </div>
+                    <div>
+                        <label for="hist-card-a" class="block text-sm font-semibold text-slate-800">Jawaban (dari catatan)</label>
+                        <textarea id="hist-card-a" rows="3" required x-model="cardAnswer"
+                                  class="mt-1.5 block w-full rounded-xl border-slate-300 text-sm focus:border-brand-600 focus:ring-brand-600"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="cardOpen = false" class="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Batal</button>
+                        <x-primary-button ::disabled="cardSaving">
+                            <span x-text="cardSaving ? 'Menyimpan...' : 'Simpan'"></span>
+                        </x-primary-button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </x-app-layout>

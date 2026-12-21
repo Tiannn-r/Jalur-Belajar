@@ -53,14 +53,14 @@ class RegisteredUserController extends Controller
             'terms_accepted_at' => now(),
         ]);
 
-        // Buat pengaturan notifikasi default otomatis untuk pengguna baru
+        // Buat pengaturan notifikasi default otomatis dari config/jalurbelajar.php
         NotificationSetting::firstOrCreate(
             ['user_id' => $user->id],
             [
                 'push_enabled' => false,
                 'email_enabled' => true,
-                'daily_reminder_time' => '19:00',
-                'streak_risk_time' => '21:00',
+                'daily_reminder_time' => config('jalurbelajar.reminders.default_daily_time', '19:00'),
+                'streak_risk_time' => config('jalurbelajar.reminders.default_streak_risk_time', '21:00'),
                 'weekly_summary_email' => false,
                 'review_reminder_enabled' => false,
             ]

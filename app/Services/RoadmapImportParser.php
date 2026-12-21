@@ -68,15 +68,18 @@ class RoadmapImportParser
     private function enforceLimits(array $result): array
     {
         $summary = $result['summary'];
+        $maxStages = (int) config('jalurbelajar.import.max_stages', self::MAX_STAGES);
+        $maxTopics = (int) config('jalurbelajar.import.max_topics', self::MAX_TOPICS);
+        $maxTasks = (int) config('jalurbelajar.import.max_tasks', self::MAX_TASKS);
 
-        if ($summary['stages'] > self::MAX_STAGES) {
-            $result['errors'][] = 'Jumlah tahap melebihi batas maksimal ('.self::MAX_STAGES.' tahap per import).';
+        if ($summary['stages'] > $maxStages) {
+            $result['errors'][] = "Jumlah tahap melebihi batas maksimal ({$maxStages} tahap per import).";
         }
-        if ($summary['topics'] > self::MAX_TOPICS) {
-            $result['errors'][] = 'Jumlah topik melebihi batas maksimal ('.self::MAX_TOPICS.' topik per import).';
+        if ($summary['topics'] > $maxTopics) {
+            $result['errors'][] = "Jumlah topik melebihi batas maksimal ({$maxTopics} topik per import).";
         }
-        if ($summary['tasks'] > self::MAX_TASKS) {
-            $result['errors'][] = 'Jumlah sub-tugas melebihi batas maksimal ('.self::MAX_TASKS.' sub-tugas per import).';
+        if ($summary['tasks'] > $maxTasks) {
+            $result['errors'][] = "Jumlah sub-tugas melebihi batas maksimal ({$maxTasks} sub-tugas per import).";
         }
 
         $result['summary']['errors'] = count($result['errors']);

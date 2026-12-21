@@ -90,13 +90,13 @@ class FrontendPagesTest extends TestCase
         $this->actingAs($user)->get("/topics/{$topic->id}")->assertOk()->assertSee('Sub-tugas Routing');
         $this->actingAs($user)->get("/tasks/{$task->id}/history")->assertOk()->assertSee('Sub-tugas Routing');
         $this->actingAs($user)->get('/streak')->assertOk()->assertSee('Lencana Streak');
-        $this->actingAs($user)->get('/settings/notifications')->assertOk()->assertSee('Pengaturan Notifikasi');
+        $this->actingAs($user)->get('/settings/notifications')->assertRedirect(route('profile.edit').'#notifikasi');
         $this->actingAs($user)->get('/import')->assertOk()->assertSee('Import Roadmap');
         $this->actingAs($user)->get('/import/preview')->assertRedirect(route('import.index'));
         $this->actingAs($user)->get('/targets')->assertOk()->assertSee('Target');
         $this->actingAs($user)->get('/summary')->assertOk()->assertSee('Ringkasan');
         $this->actingAs($user)->get('/journal')->assertOk()->assertSee('Jurnal');
         $this->actingAs($user)->get('/reviews')->assertOk()->assertSee('Ulasan Hari Ini');
-        $this->actingAs($user)->get('/profile')->assertOk()->assertSee('Zona Waktu');
+        $this->actingAs($user)->get('/profile')->assertOk()->assertSee('Zona Waktu')->assertSee('Notifikasi &amp; Jadwal Pengingat', false);
     }
 }
